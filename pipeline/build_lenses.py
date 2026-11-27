@@ -103,6 +103,15 @@ OPT = [
     ("taxpower", "wealth", "Steuerkraft", "tax_power_pc", "€ je EW", "eur", "Steuereinnahmekraft 2024 je Einwohner: Realsteuern zu landesdurchschnittlichen Hebesätzen plus Anteile an Einkommen- und Umsatzsteuer.", "genesis", R_SEQ, "good"),
     ("taxrate", "wealth", "Gewerbesteuer-Hebesatz", "trade_tax_rate", "%", "int", "Hebesatz der Gewerbesteuer 2024 in Prozent. Ihn legt jede Gemeinde selbst fest.", "genesis", R_WARM, "neutral"),
     ("tourism", "people", "Übernachtungen", "overnights_pc", "je EW", "dec1", "Gästeübernachtungen 2024 je Einwohner in Betrieben ab 10 Betten. Kleine Gemeinden sind teils geheimgehalten.", "genesis", R_VIOLET, "neutral"),
+    ("industry", "work", "Industrieanteil", "share_prod", "% der Jobs", "pct", "Anteil der sozialversicherungspflichtigen Arbeitsplätze im Produzierenden Gewerbe (30.06.2024, Statistisches Landesamt).", "svb_bw", R_WARM, "neutral"),
+    ("services", "work", "Dienstleistungsanteil", "share_serv", "% der Jobs", "pct", "Anteil der Arbeitsplätze in sonstigen Dienstleistungen (ohne Handel, Verkehr, Gastgewerbe), 30.06.2024.", "svb_bw", R_SEQ, "neutral"),
+    ("parttime", "work", "Teilzeitquote", "parttime_share", "%", "pct", "Anteil der Teilzeitbeschäftigten an allen Arbeitsplätzen (30.06.2024).", "svb_bw", R_VIOLET, "neutral"),
+    ("apprentices", "work", "Ausbildungsquote", "apprentice_share", "%", "pct", "Auszubildende je 100 Arbeitsplätze (30.06.2024).", "svb_bw", R_GREEN, "good"),
+    ("taxchange", "wealth", "Gewerbesteuer seit 2019", "trade_tax_change", "Veränderung", "pct", "Veränderung des Gewerbesteuer-Aufkommens 2024 gegenüber 2019.", "genesis", R_DIV, "good"),
+    ("taxvolatility", "wealth", "Gewerbesteuer-Schwankung", "trade_tax_cv", "Variationskoeffizient", "dec2", "Wie stark das Gewerbesteuer-Aufkommen 2016–2024 schwankt (Standardabweichung durch Mittelwert). Hohe Werte zeigen Abhängigkeit von wenigen Betrieben.", "genesis", R_WARM, "bad"),
+    ("solar", "energy", "Solaranlagen", "solar_pk", "je 1.000 EW", "int", "Photovoltaik-Anlagen in Betrieb je 1.000 Einwohner (Marktstammdatenregister).", "mastr", ["#1b1d22", "#5a4a1a", "#c9a23a", "#f6e3a1"], "good"),
+    ("solarpower", "energy", "Solarleistung", "solar_w_pc", "W je EW", "int", "Installierte Photovoltaik-Leistung je Einwohner in Watt (Marktstammdatenregister).", "mastr", ["#1b1d22", "#5a4a1a", "#c9a23a", "#f6e3a1"], "good"),
+    ("storage", "energy", "Batteriespeicher", "storage_pk", "je 1.000 EW", "int", "Stromspeicher in Betrieb je 1.000 Einwohner, meist Heimspeicher zu Solaranlagen (Marktstammdatenregister).", "mastr", R_GREEN, "good"),
     ("landuse", "land", "Siedlungs- und Verkehrsfläche", "land_built", "%", "pct", "Anteil der Siedlungs- und Verkehrsfläche an der Bodenfläche (amtliche Flächenerhebung, 31.12.2024).", "genesis", R_WARM, "neutral"),
 ]
 for id, grp, name, key, unit, fmt, desc, src, ramp, higher in OPT:
@@ -138,8 +147,13 @@ if zh.exists():
             L.append(lens(id, grp, name, vals, unit, fmt, desc, "zensus", ramp=ramp, level="hex", **kw))
 
 L = [x for x in L if x]
+PROFILES = ["Werkbank", "Handel & Logistik", "Dienstleistung", "Gemischt"]
+if any(c.get("profile") for c in cities):
+    L.append(lens("profile", "work", "Wirtschaftsprofil", [PROFILES.index(c["profile"]) if c.get("profile") else None for c in cities], "", "cat",
+                  "Branchenschwerpunkt der Arbeitsplätze: Ein Bereich zählt als Schwerpunkt, wenn sein Anteil mindestens 1,2-mal so hoch ist wie in der Region (Standortquotient). Werkbank = Produzierendes Gewerbe.",
+                  "svb_bw", ramp=["#e08a3c", "#5aa9e6", "#b07ce8", "#8a8f96"], categories=PROFILES, domain=[0, 3]))
 for l in L:
-    if l["id"] in ("growth",):   # divergierend um 0
+    if l["id"] in ("growth", "taxchange"):   # divergierend um 0
         m = max(abs(l["domain"][0]), abs(l["domain"][1]))
         l["domain"], l["center"] = [-m, m], 0
 
@@ -152,8 +166,8 @@ for l in L:
         vals = [None if v is None else round(v, nd) for v in l.pop("values")]
         (OUT / f"lens_{l['id']}.json").write_text(json.dumps(vals, separators=(",", ":")))
         l["file"] = f"lens_{l['id']}.json"
-groups = [{"id": "people", "name": "Menschen"}, {"id": "work", "name": "Arbeit"}, {"id": "wealth", "name": "Wohlstand"},
+groups = [{"id": "people", "name": "Menschen"}, {"id": "work", "name": "Arbeit & Wirtschaft"}, {"id": "wealth", "name": "Wohlstand"},
           {"id": "knowledge", "name": "Wissen"}, {"id": "faith", "name": "Glaube"}, {"id": "energy", "name": "Energie"}, {"id": "politics", "name": "Politik"}, {"id": "land", "name": "Land"}]
 groups = [gr for gr in groups if any(l["group"] == gr["id"] for l in L)]
-write_json("lenses.json", {"groups": groups, "lenses": L, "quick": ["density", "rent", "age", "winner", "elev"]})
+write_json("lenses.json", {"groups": groups, "lenses": L, "quick": ["density", "profile", "rent", "winner", "elev"]})
 print(f"  {len(L)} Linsen")

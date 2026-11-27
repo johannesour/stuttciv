@@ -15,6 +15,25 @@ const kpi = (l, v, d = "") => `<div class="kpi"><div class="l">${l}</div><div cl
 const bar = (label, v, max, txt, color, mark) => `<div class="bar"><span class="lbl" title="${esc(label)}">${esc(label)}</span><span class="t"><i style="width:${Math.max(1, 100 * v / max)}%;--c:${color}"></i>${mark != null ? `<u style="left:${Math.min(100, 100 * mark / max)}%"></u>` : ""}</span><span class="n">${txt}</span></div>`;
 const seal = (rank, n, label) => `<div class="rank"><div class="seal ${rank === 1 ? "" : rank === 2 ? "silver" : rank === 3 ? "bronze" : "plain"}">#${rank}</div><div class="l">${label}</div><div class="src">von ${n}</div></div>`;
 const section = (tab, cur, html) => `<div data-tab="${tab}" ${tab === cur ? "" : "hidden"} style="display:contents">${html}</div>`;
+// Kleine Zeitreihe als SVG (Fläche + Linie + Endpunkt), Werte auf eine Skala
+export function spark(series, color = "var(--gold)", fmtV = fmtShort, unit = "") {
+  if (!series?.values?.length) return "";
+  const v = series.values, y = series.years, W = 360, H = 70, P = 6;
+  const max = Math.max(...v), min = Math.min(0, ...v), sx = i => P + i * (W - 2 * P) / (v.length - 1), sy = x => H - P - (x - min) / (max - min || 1) * (H - 2 * P);
+  const pts = v.map((x, i) => `${sx(i).toFixed(1)},${sy(x).toFixed(1)}`).join(" ");
+  const last = v.length - 1;
+  return `<div class="spark"><svg viewBox="0 0 ${W} ${H + 16}" role="img" aria-label="Verlauf ${y[0]} bis ${y[last]}">
+    <line x1="${P}" x2="${W - P}" y1="${sy(min)}" y2="${sy(min)}" stroke="var(--line)"/>
+    <polygon points="${sx(0)},${sy(min)} ${pts} ${sx(last)},${sy(min)}" fill="${color}" opacity=".15"/>
+    <polyline points="${pts}" fill="none" stroke="${color}" stroke-width="2"/>
+    <circle cx="${sx(last)}" cy="${sy(v[last])}" r="3.5" fill="${color}"/>
+    <text x="${P}" y="${H + 13}" fill="var(--parch-dim)" font-size="11">${y[0]}</text>
+    <text x="${W - P}" y="${H + 13}" fill="var(--parch-dim)" font-size="11" text-anchor="end">${y[last]}: ${fmtV(v[last])}${unit}</text>
+    <text x="${P}" y="12" fill="var(--parch-dim)" font-size="11">max. ${fmtV(max)}${unit} (${y[v.indexOf(max)]})</text>
+  </svg></div>`;
+}
+const person = (role, p, extra = "") => p?.vacant ? `<div class="callout"><div class="ic">${icon("hall")}</div><div><span>${esc(role)}</span><b>Amt derzeit unbesetzt</b><span>laut Wikipedia${p.wikipedia ? ` · <a href="${p.wikipedia}" target="_blank" rel="noopener">Quelle</a>` : ""}</span></div></div>` : p ? `<div class="callout"><div class="ic">${icon("hall")}</div><div><span>${esc(role)}</span><b>${esc(p.name)}</b><span>${p.party ? esc(p.party) : "Partei nicht angegeben"}${extra}${p.wikipedia ? ` · <a href="${p.wikipedia}" target="_blank" rel="noopener">Quelle</a>` : ""}</span></div></div>` : "";
+
 const srcLine = (app, ids) => {
   const s = (app.sources ?? []).filter(x => ids.includes(x.id));
   return s.length ? `<p class="src">Quellen: ${s.map(x => esc(x.publisher)).filter((v, i, a) => a.indexOf(v) === i).join(" · ")}</p>` : "";
@@ -62,6 +81,7 @@ export function cityPanel(app, c, cur) {
   if (c.capital) pill.push(`<span class="pill gold">Landeshauptstadt</span>`);
   else if (k.seat === c.id) pill.push(`<span class="pill gold">Kreisstadt</span>`);
   if (c.type === "Stadt") pill.push(`<span class="pill">Stadt</span>`);
+  if (c.profile) pill.push(`<span class="pill" title="Branchenschwerpunkt der Arbeitsplätze">${esc(c.profile)}</span>`);
   if (daypop > 1.15) pill.push(`<span class="pill red">Arbeitsort</span>`); else if (daypop && daypop < 0.8) pill.push(`<span class="pill">Wohnort</span>`);
 
   const overview = `
@@ -71,6 +91,7 @@ export function cityPanel(app, c, cur) {
       ${kpi("Tagesbevölkerung", fmtInt(c.day_pop), daypop ? `${daypop > 1 ? "+" : ""}${fmtPct(daypop - 1, 0)} gegenüber nachts` : "")}
       ${kpi("Pendlersaldo", (balance > 0 ? "+" : "") + fmtInt(balance), `${fmtInt(c.commute_in)} ein · ${fmtInt(c.commute_out)} aus`)}
     </div>
+    ${person(c.mayor?.title ?? "Bürgermeister", c.mayor)}
     <div class="ranks">${seal(pop.r, pop.n, "Einwohner")}${seal(jobs.r, jobs.n, "Arbeitsplätze")}${seal(dens.r, dens.n, "Dichte")}${seal(rankOf(app, c, "establishments").r, 179, "Betriebe")}</div>
     ${wonders.length ? `<section><h3>Wunder &amp; Sitze <small>${wonders.length}</small></h3><div class="bars">${wonders.map(x => `<button class="linkish" data-wonder="${x.id}" style="text-align:left">${esc(x.name)} <span class="src">· ${esc(x.kind_label)}</span></button>`).join("")}</div></section>` : ""}
     ${res.length ? `<section><h3>Ressourcen</h3><div class="chips-row">${res.map(r => `<span class="pill">${esc(app.layers.resTypes.get(r.type)?.name ?? r.type)}${r.value ? " · " + fmt(r.value, r.value < 10 ? 1 : 0) + " " + r.unit : ""}</span>`).join("")}</div></section>` : ""}
@@ -103,6 +124,12 @@ export function cityPanel(app, c, cur) {
       ${kpi("Einpendlerquote", fmtPct(c.commute_in_quota / 100, 0), "der Erwerbstätigen am Ort")}
       ${kpi("Auspendlerquote", fmtPct(c.commute_out_quota / 100, 0), "der erwerbstätigen Einwohner")}
     </div>
+    ${c.svb_work_2024 ? `<section><h3>Arbeitsplätze nach Bereichen <small>30.06.2024</small></h3><div class="bars">
+      ${[["sec_prod", "Produzierendes Gewerbe", "var(--y-prod)", "prod"], ["sec_trade", "Handel, Verkehr, Gastgewerbe", "#5aa9e6", "trade"], ["sec_serv", "Sonstige Dienstleistungen", "var(--y-cul)", "serv"]]
+        .map(([k, n, col, rk]) => c[k] != null ? bar(n, c[k] / c.svb_work_2024, 1, fmtPct(c[k] / c.svb_work_2024, 0), col, app.region.sector_shares?.[rk]) : `<div class="bar"><span class="lbl">${n}</span><span class="t"></span><span class="n">geheim</span></div>`).join("")}</div>
+      <p class="src" style="margin-top:6px">Strich: Region. ${c.parttime_share != null ? `Teilzeit ${fmtPct(c.parttime_share, 0)}, ` : ""}${c.apprentice_share != null ? `Auszubildende ${fmtPct(c.apprentice_share, 1)}, ` : ""}Frauen ${fmtPct(c.women_share_jobs, 0)} der Jobs.</p></section>` : ""}
+    ${c.trade_tax_series ? `<section><h3>Gewerbesteuer <small>Ist-Aufkommen ${c.trade_tax_series.years[0]}–${c.trade_tax_series.years.at(-1)}</small></h3>${spark(c.trade_tax_series, "var(--y-gold)", fmtShort, " €")}
+      <p class="src">Schwankung (Variationskoeffizient) ${fmt(c.trade_tax_cv, 2)}${c.trade_tax_change != null ? ` · 2024 gegenüber 2019: ${c.trade_tax_change > 0 ? "+" : ""}${fmtPct(c.trade_tax_change, 0)}` : ""}</p></section>` : ""}
     ${c.trade_tax != null ? `<section><h3>Gemeindefinanzen <small>2024</small></h3><div class="kpis">
       ${kpi("Gewerbesteuer", fmtShort(c.trade_tax) + " €", `${fmtInt(c.trade_tax_pc)} € je EW · Rang ${rankOf(app, c, "trade_tax_pc").r} von 179`)}
       ${kpi("Einkommensteuer", fmtShort(c.income_tax) + " €", `${fmtInt(c.income_tax_pc)} € je EW · Gemeindeanteil`)}
@@ -115,12 +142,13 @@ export function cityPanel(app, c, cur) {
     ${sectorBlock(app, k).replace("<h3>", `<h3>${esc(k.name)}: `)}
     <div class="kpis">${kpi("BIP " + esc(k.short), fmtShort(k.gdp) + " €", `${fmtInt(k.gdp / k.workers)} € je Erwerbstätigen`)}${kpi("Verfügb. Einkommen", fmtInt(k.income_per_capita) + " €", "je Einwohner im Kreis")}</div>
     ${stations.length ? `<section><h3>Bahnhöfe <small>${stations.length}</small></h3><p>${stations.map(s => esc(s.name)).join(" · ")}</p></section>` : ""}
-    ${srcLine(app, ["ba_gemband", "pendleratlas", "genesis", "vgrdl", "osm"])}`;
+    ${srcLine(app, ["ba_gemband", "svb_bw", "pendleratlas", "genesis", "vgrdl", "osm"])}`;
 
   const politics = `
     <div class="kpis">${kpi("Wahlbeteiligung", fmtPct(c.turnout), `Region ${fmtPct(reg.turnout)}`)}${kpi("Wahlberechtigte", fmtInt(c.voters), "Bundestagswahl 2025")}</div>
     ${voteBlock(c.vote, reg.vote, "Zweitstimmen 23.02.2025")}
-    ${srcLine(app, ["btw25"])}`;
+    ${mdbBlock(app, c.wahlkreise)}
+    ${srcLine(app, ["btw25", "abgeordnetenwatch", "wikipedia_people"])}`;
 
   const land = `
     <div class="kpis">
@@ -135,13 +163,40 @@ export function cityPanel(app, c, cur) {
       ${bar("Weinberge", avg("vineyard"), 1, fmtPct(avg("vineyard"), 1), "#9b4f8f")}
       ${bar("Streuobst", avg("orchard"), 1, fmtPct(avg("orchard"), 1), "#8cc152")}
     </div></section>
+    ${c.solar != null ? `<section><h3>Strom aus der Gemeinde <small>Anlagen in Betrieb</small></h3><div class="kpis">
+      ${kpi("Solaranlagen", fmtInt(c.solar), `${fmtInt(c.solar_pk)} je 1.000 EW`)}${kpi("Speicher", fmtInt(c.storage), `${fmtInt(c.storage_pk)} je 1.000 EW`)}
+      ${kpi("Solarleistung", fmt(c.solar_kw / 1000, 1) + " MW", `${fmtInt(c.solar_w_pc)} W je Einwohner`)}${kpi("Großanlagen ab 1 MW", fmtInt(c.large_n ?? 0), `${fmt((c.large_kw ?? 0) / 1000, 1)} MW${c.wind ? ` · ${fmtInt(c.wind)} Windräder` : ""}`)}</div></section>` : ""}
     ${c.land_settlement != null ? `<section><h3>Amtliche Flächennutzung <small>31.12.2024</small></h3><div class="bars">
       ${bar("Siedlung", c.land_settlement, 1, fmtPct(c.land_settlement, 0), "#a69684")}${bar("Verkehr", c.land_traffic, 1, fmtPct(c.land_traffic, 0), "#d8ccb0")}${bar("Vegetation", c.land_vegetation, 1, fmtPct(c.land_vegetation, 0), "#76984a")}${bar("Gewässer", c.land_water ?? 0, 1, fmtPct(c.land_water ?? 0, 1), "#3b7a9c")}</div></section>` : ""}
     ${c.wine_ha ? `<p>${fmtInt(c.wine_ha)} ha Rebfläche${c.orchard_ha ? ` und ${fmtInt(c.orchard_ha)} ha Streuobst` : ""} laut OSM.</p>` : ""}
-    ${srcLine(app, ["copdem", "worldcover", "genesis", "osm"])}`;
+    ${srcLine(app, ["copdem", "worldcover", "genesis", "mastr", "osm"])}`;
 
   return head(`Gemeinde · ${esc(c.type)}`, c.name, `${fmtInt(c.population)} Einwohner · AGS ${c.id}`, `<div class="chips-row" style="margin-top:8px">${pill.join("")}</div>`) + t.html +
     `<div class="panel-body">${section("overview", t.cur, overview)}${section("people", t.cur, people)}${section("work", t.cur, work)}${section("politics", t.cur, politics)}${section("land", t.cur, land)}</div>`;
+}
+
+function mdbBlock(app, wks) {
+  const r = app.region;
+  if (!wks?.length || !r.mdb) return "";
+  return wks.map(w => {
+    const ms = r.mdb.filter(m => m.wk === w).sort((a, b) => b.direct - a.direct);
+    return `<section><h3>Wahlkreis ${w} <small>${esc(r.wahlkreise[w] ?? "")}</small></h3><div class="bars">${ms.length ? ms.map(m => `<div class="bar"><a class="lbl" href="${m.url}" target="_blank" rel="noopener">${esc(m.name)}</a><span class="t" style="background:none"><span class="pill ${m.direct ? "gold" : ""}" style="font-size:10px">${m.direct ? "Direktmandat" : "über Liste"}</span></span><span class="n" style="width:auto">${esc((m.fraction ?? "").replace("BÜNDNIS 90/\u00ad", "").replace("BÜNDNIS 90/", ""))}</span></div>`).join("") : "<p>Kein Abgeordneter mit Wahlkreisbezug.</p>"}</div></section>`;
+  }).join("");
+}
+
+function econBlock(app, k) {
+  const wz = k.establishments_wz ? Object.entries(k.establishments_wz).slice(0, 8) : [];
+  const sz = k.establishments_size ?? {};
+  const order = ["0 bis unter 10 abhängig Beschäftigte", "10 bis unter 50 abhängig Beschäftigte", "50 bis unter 250 abhängig Beschäftigte", "250 und mehr abhängig Beschäftigte"];
+  return `
+    ${k.industry_staff ? `<section><h3>Industrie <small>Betriebe ab 20 Beschäftigten, ${"2024"}</small></h3><div class="kpis">
+      ${kpi("Industriebetriebe", fmtInt(k.industry_plants), "")}${kpi("Tätige Personen", fmtShort(k.industry_staff), "")}
+      ${kpi("Umsatz", fmtShort(k.industry_revenue_k * 1000) + " €", "")}${kpi("Exportquote", k.export_quota != null ? fmtPct(k.export_quota, 0) : "geheim", "Auslandsumsatz")}</div></section>` : ""}
+    ${k.registrations_series ? `<section><h3>Gewerbeanmeldungen <small>je Jahr</small></h3>${spark(k.registrations_series, "var(--good)", fmtInt)}<p class="src">${k.gew_year}: ${fmtInt(k.registrations)} Anmeldungen, ${fmtInt(k.deregistrations)} Abmeldungen${k.business_foundings != null ? `, davon ${fmtInt(k.business_foundings)} Betriebsgründungen` : ""}.</p></section>` : ""}
+    ${k.insolvency_series ? `<section><h3>Unternehmensinsolvenzen <small>beantragt je Jahr</small></h3>${spark(k.insolvency_series, "var(--bad)", fmtInt)}${k.insolvency_jobs != null ? `<p class="src">${k.insolvency_year}: ${fmtInt(k.insolvencies)} Verfahren, ${fmtInt(k.insolvency_jobs)} betroffene Beschäftigte.</p>` : ""}</section>` : ""}
+    ${k.trade_tax_series ? `<section><h3>Gewerbesteuer <small>alle Gemeinden</small></h3>${spark(k.trade_tax_series, "var(--y-gold)", fmtShort, " €")}</section>` : ""}
+    ${wz.length ? `<section><h3>Niederlassungen nach Branchen <small>${fmtInt(k.establishments_total)} insgesamt</small></h3><div class="bars">${wz.map(([n, v]) => bar(n.replace(/\s*\([A-Z-]+\)$/, ""), v, wz[0][1], fmtInt(v), "var(--y-prod)")).join("")}</div></section>` : ""}
+    ${sz[order[0]] ? `<section><h3>Betriebsgrößen</h3><div class="bars">${order.map(o => bar(o.replace(" abhängig Beschäftigte", " Beschäftigte"), sz[o] ?? 0, sz[order[0]], fmtInt(sz[o]), "var(--gold)")).join("")}</div></section>` : ""}`;
 }
 
 function regionShare(app, a, b) {
@@ -165,7 +220,9 @@ export function kreisPanel(app, ki) {
   const cs = app.cities.filter(c => c.kreis === ki).sort((a, b) => b.population - a.population);
   const t = tabs([["overview", "Überblick"], ["economy", "Wirtschaft"], ["politics", "Politik"], ["places", "Gemeinden"]], app.lastTab);
   const gdpR = [...app.kreise].sort((a, b) => b.gdp - a.gdp).indexOf(k) + 1;
+  const lr = k.landrat ?? (k.ags === "08111" ? app.byId.get("08111000")?.mayor : null);
   const overview = `
+    ${person(k.ags === "08111" ? "Oberbürgermeister" : (lr?.title ?? "Landrat"), lr)}
     <div class="kpis">
       ${kpi("Einwohner", fmtInt(k.population), `${fmtPct(k.population / reg.population, 0)} der Region`)}
       ${kpi("Fläche", fmt(k.area_km2, 0) + " km²", `${fmtInt(k.density)} EW je km²`)}
@@ -179,7 +236,7 @@ export function kreisPanel(app, ki) {
     ${srcLine(app, ["gv_isys", "vgrdl"])}`;
   const economy = `
     <div class="kpis">${kpi("Erwerbstätige", fmtShort(k.workers), "am Arbeitsort")}${kpi("BIP-Wachstum", (k.gdp_growth_5y > 0 ? "+" : "") + fmtPct(k.gdp_growth_5y, 0), "2019 bis " + k.gdp_year + ", nominal")}${kpi("Verfügb. Einkommen", fmtInt(k.income_per_capita) + " €", "je Einwohner " + (k.income_year ?? ""))}${kpi("Produktivität", fmtInt(k.gdp / k.workers) + " €", "BIP je Erwerbstätigen")}</div>
-    ${sectorBlock(app, k)}${srcLine(app, ["vgrdl"])}`;
+    ${sectorBlock(app, k)}${econBlock(app, k)}${srcLine(app, ["vgrdl", "genesis"])}`;
   const places = `<table class="data"><thead><tr><th>Gemeinde</th><th class="n">Einw.</th><th class="n">Jobs</th><th class="n">CDU</th><th class="n">AfD</th></tr></thead><tbody>${cs.map(c => `<tr><td><button class="linkish" data-city="${c.id}">${esc(c.name)}</button></td><td class="n">${fmtShort(c.population)}</td><td class="n">${fmtShort(c.emp_work)}</td><td class="n">${fmtPct(c.vote?.cdu, 0)}</td><td class="n">${fmtPct(c.vote?.afd, 0)}</td></tr>`).join("")}</tbody></table>`;
   return head(k.ags === "08111" ? "Stadtkreis" : "Landkreis", k.name, `${k.gemeinden} Gemeinden · Kennzeichen ${k.short}`) + t.html +
     `<div class="panel-body">${section("overview", t.cur, overview)}${section("economy", t.cur, economy)}${section("politics", t.cur, `<div class="kpis">${kpi("Wahlbeteiligung", fmtPct(k.turnout), "BTW 2025")}</div>` + voteBlock(k.vote, reg.vote, "Zweitstimmen 2025") + srcLine(app, ["btw25"]))}${section("places", t.cur, places)}</div>`;
@@ -201,7 +258,7 @@ export function regionPanel(app) {
     <section><h3>Größte Arbeitsorte</h3><div class="bars">${top.map(c => `<div class="bar"><button class="linkish lbl" data-city="${c.id}" style="text-align:left">${esc(c.name)}</button><span class="t"><i style="width:${100 * c.emp_work / top[0].emp_work}%;--c:${KREIS_COLORS[c.kreis]}"></i></span><span class="n">${fmtShort(c.emp_work)}</span></div>`).join("")}</div></section>
     ${srcLine(app, ["gv_isys", "vgrdl", "ba_gemband"])}`;
   return head("Region", "Region Stuttgart", "Stadt Stuttgart und die Landkreise Böblingen, Esslingen, Göppingen, Ludwigsburg und Rems-Murr") + t.html +
-    `<div class="panel-body">${section("overview", t.cur, overview)}${section("economy", t.cur, sectorBlock(app, r) + srcLine(app, ["vgrdl"]))}${section("politics", t.cur, `<div class="kpis">${kpi("Wahlbeteiligung", fmtPct(r.turnout), "BTW 2025")}</div>` + voteBlock(r.vote, null, "Zweitstimmen 2025") + srcLine(app, ["btw25"]))}</div>`;
+    `<div class="panel-body">${section("overview", t.cur, overview)}${section("economy", t.cur, sectorBlock(app, r) + econBlock(app, r) + srcLine(app, ["vgrdl", "genesis"]))}${section("politics", t.cur, `<div class="kpis">${kpi("Wahlbeteiligung", fmtPct(r.turnout), "BTW 2025")}</div>` + voteBlock(r.vote, null, "Zweitstimmen 2025") + mdbBlock(app, Object.keys(r.wahlkreise ?? {}).map(Number)) + srcLine(app, ["btw25", "abgeordnetenwatch"]))}</div>`;
 }
 
 // ── Wunder ───────────────────────────────────────────────────────────────────

@@ -17,6 +17,7 @@ wonders = json.loads((OUT / "wonders.json").read_text())["wonders"]
 res = json.loads((OUT / "resources.json").read_text())["items"]
 inf = json.loads((OUT / "infrastructure.json").read_text())
 mil = json.loads((OUT / "military.json").read_text())["sites"]
+sup = json.loads((OUT / "startups.json").read_text())["items"] if (OUT / "startups.json").exists() else []
 P = {k: np.array(v) for k, v in w["pct"].items()}
 feat, rel, elev = np.array(w["feat"]), np.array(w["rel"]), np.array(w["elev"])
 
@@ -31,6 +32,10 @@ CATALOG = [
     ("station", "Bahnhof", "#d8ccb0", "Bahnhof mit Fern- oder S-Bahn-Halt im Hex."),
     ("power", "Kraftwerk", "#e08a3c", "Heizkraftwerk ab 20 MW im Hex."),
     ("garrison", "Kaserne", "#8a9a6a", "Militärfläche ab 8 ha im Hex."),
+    ("works", "Werkbezirk", "#e08a3c", "Gewerbefläche in einer Gemeinde mit Industrieschwerpunkt (Anteil Produzierendes Gewerbe an den Jobs mindestens 1,2-mal so hoch wie in der Region)."),
+    ("logistics", "Handel & Logistik", "#5aa9e6", "Gewerbefläche in einer Gemeinde mit Schwerpunkt Handel, Verkehr, Gastgewerbe (Standortquotient ≥ 1,2)."),
+    ("office", "Büroviertel", "#b07ce8", "Dicht bebautes Hex in einer Gemeinde mit Dienstleistungsschwerpunkt (Standortquotient ≥ 1,2)."),
+    ("startup", "Gründerort", "#8cc152", "Coworking-Space, Gründer- oder Technologiezentrum laut OSM im Hex."),
     ("industry", "Gewerbe", "#9aa0a6", "Mindestens 35 % Industrie- und Gewerbefläche (OSM)."),
     ("quarry", "Steinbruch", "#b8b1a2", "Mindestens 25 % Steinbruch (OSM)."),
     ("urban", "Stadtviertel", "#c8b8a0", "Mindestens 45 % bebaut (WorldCover)."),
@@ -61,6 +66,7 @@ pw = site_cells(res, lambda r: r["type"] == "thermal" and (r["value"] or 0) >= 2
 ml = site_cells(mil)
 ap = site_cells(inf["airports"])
 pt = site_cells(inf["ports"])
+sp = site_cells(sup)
 
 
 def land_type(i):
@@ -104,6 +110,12 @@ for c in cities:
             typ, label = "station", st[i][0]["name"]
         elif i in ml:
             typ, label = "garrison", ml[i][0]["name"]
+        elif i in sp:
+            typ, label = "startup", sp[i][0]["name"]
+        elif typ == "industry" and max(c.get("lq_prod", 0), c.get("lq_trade", 0)) >= 1.2:
+            typ = "works" if c.get("lq_prod", 0) >= c.get("lq_trade", 0) else "logistics"
+        elif typ == "urban" and c.get("lq_serv", 0) >= 1.2:
+            typ = "office"
         d[i] = (typ, label)
     if c["cell"] in d and d[c["cell"]][0] not in ("airport", "campus", "hq", "culture", "leisure", "port"):
         d[c["cell"]] = ("center", c["name"])

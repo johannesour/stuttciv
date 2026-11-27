@@ -254,3 +254,7 @@ a { color: var(--gold); }
   #layer-toggles .chip span.lbl { display: none; }
 }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+
+.spark svg { width: 100%; height: auto; display: block; }
+.spark { margin-bottom: 4px; }
+.callout span a { color: var(--parch-dim); }

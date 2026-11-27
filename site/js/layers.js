@@ -7,6 +7,7 @@ const LAYERS = [
   { id: "wonders", label: "Wunder", ic: "star", on: true },
   { id: "resources", label: "Ressourcen", ic: "gem", on: true },
   { id: "transport", label: "Verkehr", ic: "train", on: true },
+  { id: "startups", label: "Gründer", ic: "jobs", on: false },
   { id: "commuters", label: "Pendler", ic: "route", on: false },
   { id: "military", label: "Militär", ic: "shield", on: false },
 ];
@@ -28,6 +29,8 @@ const GLYPH = {
   mineral(c) { c.beginPath(); c.arc(0, .35, .55, Math.PI, 0); c.fill(); c.fillRect(-.08, -.6, .16, .7); c.beginPath(); c.arc(-.3, -.45, .18, 0, 7); c.arc(.3, -.45, .18, 0, 7); c.fill(); },
   wine(c) { for (const [x, y] of [[-.3, -.25], [.05, -.25], [.4, -.25], [-.12, .1], [.22, .1], [.05, .45]]) { c.beginPath(); c.arc(x - .05, y, .2, 0, 7); c.fill(); } },
   orchard(c) { c.beginPath(); c.arc(0, .1, .58, 0, 7); c.fill(); c.fillRect(-.06, -.75, .12, .35); },
+  wind(c) { c.lineWidth = .14; c.beginPath(); c.moveTo(0, .1); c.lineTo(-.05, .85); c.lineTo(.05, .85); c.closePath(); c.fill(); for (let k = 0; k < 3; k++) { const a = -Math.PI / 2 + k * 2 * Math.PI / 3; c.beginPath(); c.moveTo(0, .05); c.lineTo(Math.cos(a) * .75, .05 + Math.sin(a) * .75); c.stroke(); } c.beginPath(); c.arc(0, .05, .12, 0, 7); c.fill(); },
+  battery(c) { c.fillRect(-.45, -.55, .9, 1.2); c.fillRect(-.18, -.75, .36, .2); c.fillStyle = "#14191b"; c.fillRect(-.3, -.1, .6, .18); },
   military(c) { c.beginPath(); c.moveTo(0, -.75); c.lineTo(.65, -.45); c.lineTo(.6, .15); c.quadraticCurveTo(.4, .6, 0, .8); c.quadraticCurveTo(-.4, .6, -.6, .15); c.lineTo(-.65, -.45); c.closePath(); c.fill(); },
   airport(c) { c.beginPath(); c.moveTo(0, -.85); c.lineTo(.12, -.2); c.lineTo(.8, .15); c.lineTo(.8, .3); c.lineTo(.12, .15); c.lineTo(.1, .55); c.lineTo(.3, .75); c.lineTo(-.3, .75); c.lineTo(-.1, .55); c.lineTo(-.12, .15); c.lineTo(-.8, .3); c.lineTo(-.8, .15); c.lineTo(-.12, -.2); c.closePath(); c.fill(); },
   port(c) { c.lineWidth = .16; c.beginPath(); c.arc(0, -.5, .16, 0, 7); c.moveTo(0, -.34); c.lineTo(0, .7); c.moveTo(-.35, -.15); c.lineTo(.35, -.15); c.moveTo(-.6, .25); c.quadraticCurveTo(-.5, .7, 0, .7); c.quadraticCurveTo(.5, .7, .6, .25); c.stroke(); },
@@ -46,7 +49,7 @@ export class Layers {
 
   available(id) {
     const a = this.app;
-    return { wonders: a.wonders, resources: a.resources, transport: a.infrastructure, commuters: a.commuters, military: a.military }[id];
+    return { wonders: a.wonders, resources: a.resources, transport: a.infrastructure, commuters: a.commuters, military: a.military, startups: a.startups }[id];
   }
 
   renderToggles() {
@@ -90,8 +93,9 @@ export class Layers {
     // Medaillons in Bildschirmkoordinaten
     const items = [];
     if (this.state.resources && app.resources) for (const r of app.resources.items) {
-      const minZ = r.type === "thermal" || r.type === "wine" ? 0.2 : r.type === "orchard" || r.type === "quarry" ? 0.45 : 0.6;
-      if (z >= minZ) items.push({ kind: "resource", it: r, glyph: r.type, color: this.resTypes.get(r.type)?.color ?? "#ccc", r: 9, label: z > 1.4 ? r.name.replace(/^(Weinberge|Streuobstwiesen) /, "") : null, val: r.value ? `${fmt(r.value, r.value < 10 ? 1 : 0)} ${r.unit}` : null });
+      const minZ = r.type === "thermal" || r.type === "wine" || r.type === "mastr_wind" ? 0.2 : r.type === "orchard" || r.type === "quarry" || r.type.startsWith("mastr_") ? 0.45 : 0.6;
+      const glyph = { mastr_solar: "solar", mastr_wind: "wind", mastr_bio: "orchard", mastr_storage: "battery" }[r.type] ?? r.type;
+      if (z >= minZ) items.push({ kind: "resource", it: r, glyph, color: this.resTypes.get(r.type)?.color ?? "#ccc", r: 9, label: z > 1.4 ? r.name.replace(/^(Weinberge|Streuobstwiesen) /, "") : null, val: r.value ? `${fmt(r.value, r.value < 10 ? 1 : 0)} ${r.unit}` : null });
     }
     if (this.state.wonders && app.wonders) for (const w of app.wonders.wonders) {
       const big = ["Fernsehturm", "Residenzschloss", "Wilhelma", "Mercedes-Benz Museum", "Porsche Museum", "Uni Stuttgart", "Bosch", "Mercedes-Benz", "Porsche", "Weissenhofsiedlung", "Burg Teck", "Hohenstaufen", "Uni Hohenheim", "Flughafen"].includes(w.short);
@@ -102,6 +106,7 @@ export class Layers {
       for (const a of app.infrastructure.airports) items.push({ kind: "airport", it: a, glyph: "airport", color: "#efe6cf", r: 12, label: z > .5 ? "Flughafen" : null });
       for (const p of app.infrastructure.ports) if (z > .45) items.push({ kind: "port", it: p, glyph: "port", color: "#5aa9e6", r: 9, label: z > 1 ? p.name : null });
     }
+    if (this.state.startups && app.startups) for (const st of app.startups.items) if (z > .25) items.push({ kind: "startup", it: st, glyph: st.kind === "coworking" ? "company" : st.kind === "maker" ? "quarry" : "science", color: "#8cc152", r: 8, label: z > 1.2 ? st.name : null });
     if (this.state.military && app.military) for (const m of app.military.sites) if (z > .3) items.push({ kind: "military", it: m, glyph: "military", color: m.us ? "#5aa9e6" : "#8a9a6a", r: 8, label: z > 1.2 ? m.name : null });
     this.drawMedallions(ctx, items, info);
   }
@@ -253,6 +258,7 @@ export class Layers {
     }
     if (m.kind === "airport") return `<b>${esc(it.name)}</b><div class="row"><span>Verkehrsflughafen (STR)</span><span>${esc(city)}</span></div>`;
     if (m.kind === "port") return `<b>${esc(it.name)}</b><div class="row"><span>${esc(it.type)}</span><span>${esc(city)}</span></div>`;
+    if (m.kind === "startup") return `<b>${esc(it.name)}</b><div class="row"><span>${esc(this.app.startups.kinds[it.kind])}</span><span>${esc(city)}</span></div>${it.website ? `<div class="row"><span>Website</span><span>${esc(it.website.replace(/^https?:\/\//, "").slice(0, 34))}</span></div>` : ""}`;
     if (m.kind === "military") return `<b>${esc(it.name)}</b><div class="row"><span>${esc(it.operator)}</span><span>${fmtInt(it.area_ha)} ha</span></div>`;
     return "";
   }
@@ -266,6 +272,10 @@ export class Layers {
   searchables() {
     const out = [];
     for (const w of this.app.wonders?.wonders ?? []) out.push({ label: w.name, sub: w.kind_label, go: () => this.app.openWonder(w), score: 5e5 });
+    for (const c of this.app.cities) if (c.mayor && !c.mayor.vacant) out.push({ label: c.mayor.name, sub: `${c.mayor.title} ${c.name}`, go: () => this.app.openCity(c), score: 2e5 });
+    for (const k of this.app.kreise) if (k.landrat) out.push({ label: k.landrat.name, sub: `${k.landrat.title} ${k.name}`, go: () => this.app.openKreis(this.app.kreise.indexOf(k)), score: 3e5 });
+    for (const m of this.app.region.mdb ?? []) out.push({ label: m.name, sub: `MdB, WK ${m.wk} ${this.app.region.wahlkreise[m.wk] ?? ""}`, go: () => { const c = this.app.cities.find(c => c.wahlkreise?.includes(m.wk)); if (c) this.app.openCity(c, { tab: "politics" }); }, score: 1e5 });
+    for (const st of this.app.startups?.items ?? []) out.push({ label: st.name, sub: this.app.startups.kinds[st.kind], go: () => { this.app.cam.flyTo(st.x, st.y, 2.2); this.app.request(); }, score: 2 });
     for (const s of this.app.infrastructure?.stations ?? []) if (s.kind !== "halt") out.push({ label: s.name, sub: "Bahnhof", go: () => { this.app.cam.flyTo(s.x, s.y, 2.4); this.app.request(); }, score: 1 });
     return out;
   }

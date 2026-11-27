@@ -24,7 +24,9 @@ Danach http://localhost:8417 öffnen.
 pipeline/run_all.sh
 ```
 
-Die Zensus-2022-Linsen (Alter, Miete, Eigentum, Leerstand, Religion, Heizung) stammen aus den frei herunterladbaren 100-m-Gitterdaten und brauchen keinen Account. Für spätere Linsen aus der Regionaldatenbank (Wachstum, Steuern, Flächennutzung) liest die Pipeline Zugangsdaten aus `.env` (`GENESIS_TOKEN` oder `GENESIS_USER`/`GENESIS_PASSWORD`).
+Die Zensus-2022-Linsen (Alter, Miete, Eigentum, Leerstand, Religion, Heizung) stammen aus den frei herunterladbaren 100-m-Gitterdaten und brauchen keinen Account. Für die Regionaldatenbank (Wachstum, Steuern, Arbeitslose, Insolvenzen, Gewerbeanzeigen, Industrie) liest die Pipeline Zugangsdaten aus `.env` (`GENESIS_TOKEN` oder `GENESIS_USER`/`GENESIS_PASSWORD`). Ohne sie werden diese Schritte übersprungen.
+
+Nicht enthalten, weil nicht maschinenlesbar verfügbar: Ergebnisse der Kommunalwahl 2024 je Gemeinde und eine vollständige Liste einzelner Startups.
 
 ## Quellen
 
@@ -35,11 +37,16 @@ Die Zensus-2022-Linsen (Alter, Miete, Eigentum, Leerstand, Religion, Heizung) st
 | BA Gemeindedaten (30.06.2025) | Beschäftigte am Wohn- und Arbeitsort, Pendler, Betriebe |
 | Pendleratlas der Statistischen Ämter (2024) | Pendlerströme, Tagesbevölkerung |
 | Zensus 2022, Gitterdaten 100 m | Alter, Miete, Wohneigentum, Leerstand, Religion, Heizenergie je Hex |
+| Statistisches Landesamt BW, Bericht A VI 5 (30.06.2024) | Arbeitsplätze nach Wirtschaftsbereichen, Teilzeit, Auszubildende je Gemeinde |
+| Regionaldatenbank (GENESIS) | Bevölkerung 2025, Gewerbesteuer 2016–2024, Einkommensteueranteil, Flächennutzung, Arbeitslose, Übernachtungen, Studierende, Insolvenzen, Gewerbeanzeigen, Niederlassungen, Industrie |
+| Marktstammdatenregister (Bundesnetzagentur) | Solaranlagen, Speicher, Windkraft und Großanlagen je Gemeinde |
+| Wikipedia (Infoboxen) | Bürgermeister und Landräte |
+| abgeordnetenwatch.de, Bundeswahlleiterin | Bundestagsabgeordnete je Wahlkreis |
 | VGR der Länder (Kreise) | BIP, Erwerbstätige nach Branchen, verfügbares Einkommen |
 | Bundeswahlleiterin (BTW 2025) | Zweitstimmen und Wahlbeteiligung je Gemeinde |
 | Copernicus DEM GLO-30 | Höhe, Relief |
 | ESA WorldCover 2021 | Wald, Acker, Grünland, Bebauung |
-| OpenStreetMap (Geofabrik) | Flüsse, Straßen, Schiene, Bahnhöfe, Weinberge, Streuobst, Kraftwerke |
+| OpenStreetMap (Geofabrik) | Flüsse, Straßen, Schiene, Bahnhöfe, Weinberge, Streuobst, Kraftwerke, Coworking- und Gründerzentren |
 | Wikidata | Fakten zu kuratierten Wundern, Hochschulen und Konzernsitzen |
 
 Jede Datei wird mit URL, Abrufdatum und SHA-256 in `pipeline/sources_registry.json` festgehalten und in der App unter „Quellen“ angezeigt. `pipeline/validate.py` prüft die Plausibilität.

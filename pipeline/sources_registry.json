@@ -410,6 +410,55 @@
     "retrieved": "2026-11-27",
     "sha256": "0f5cda06d06ff2ebd35bd6c6ae7ec294a24c0175c09db81ca7cd6680b6653dae",
     "bytes": 98842
+   },
+   {
+    "file": "71231-01-03-5_reihe.csv",
+    "url": "https://www.regionalstatistik.de/genesisws/rest/2020/data/tablefile?name=71231-01-03-5",
+    "retrieved": "2026-11-27",
+    "sha256": "8edf5f184098c8748f7ae7113d4fecda0db13bfceed79a65d14b381dcd8fd760",
+    "bytes": 3236796
+   },
+   {
+    "file": "52411-02-01-4.csv",
+    "url": "https://www.regionalstatistik.de/genesisws/rest/2020/data/tablefile?name=52411-02-01-4",
+    "retrieved": "2026-11-27",
+    "sha256": "e7cf9fa4993139c6b0af41fbe1dad236a2954fa670e699a7802fb237baa5d247",
+    "bytes": 73354
+   },
+   {
+    "file": "52311-01-04-4.csv",
+    "url": "https://www.regionalstatistik.de/genesisws/rest/2020/data/tablefile?name=52311-01-04-4",
+    "retrieved": "2026-11-27",
+    "sha256": "b4d484e14907a6ccf6a4c7ba5b0ad354c9032bb3483586c5ceda3b3ecf17aad8",
+    "bytes": 142210
+   },
+   {
+    "file": "42111-01-04-4.csv",
+    "url": "https://www.regionalstatistik.de/genesisws/rest/2020/data/tablefile?name=42111-01-04-4",
+    "retrieved": "2026-11-27",
+    "sha256": "4e7bb73c8107e8249fe4677790bf0ea587cd425748e8346cbb633abc30164142",
+    "bytes": 3569
+   },
+   {
+    "file": "42111-04-02-4.csv",
+    "url": "https://www.regionalstatistik.de/genesisws/rest/2020/data/tablefile?name=42111-04-02-4",
+    "retrieved": "2026-11-27",
+    "sha256": "930c5e350d3f695e2a6451ad9fac4c20f7b8687ca9d2d7962081deb4c060835b",
+    "bytes": 2273
+   },
+   {
+    "file": "52111-02-01-4.csv",
+    "url": "https://www.regionalstatistik.de/genesisws/rest/2020/data/tablefile?name=52111-02-01-4",
+    "retrieved": "2026-11-27",
+    "sha256": "37fdada03e1b7cc4903a171606a61dcdffa87029d471a5a4407f05a3adbc5d17",
+    "bytes": 26917
+   },
+   {
+    "file": "52111-01-02-4.csv",
+    "url": "https://www.regionalstatistik.de/genesisws/rest/2020/data/tablefile?name=52111-01-02-4",
+    "retrieved": "2026-11-27",
+    "sha256": "b636e551b03fc64cb38a2b6db4b2c62805aa12ccb5665cd4657c413b1c6aa78d",
+    "bytes": 7916
    }
   ],
   "title": "Regionaldatenbank Deutschland",
@@ -425,5 +474,123 @@
    "Übernachtungen",
    "Studierende"
   ]
+ },
+ "svb_bw": {
+  "files": [
+   {
+    "file": "svb_gemeinden_2024.pdf",
+    "url": "https://www.statistik-bw.de/fileadmin/user_upload/Service/Veroeff/Statistische_Berichte/315324001.pdf",
+    "retrieved": "2026-11-27",
+    "sha256": "5f2a79120f4f3e4ff40566380de8a4eca9ce74ca41e9ffa8e5455f4bf5c2d06f",
+    "bytes": 1580681
+   }
+  ],
+  "title": "Sozialversicherungspflichtig Beschäftigte in den Gemeinden Baden-Württembergs (Statistischer Bericht A VI 5)",
+  "publisher": "Statistisches Landesamt Baden-Württemberg",
+  "homepage": "https://www.statistik-bw.de",
+  "license": "Vervielfältigung und Verbreitung mit Quellenangabe gestattet",
+  "vintage": "Stichtag 30.06.2024",
+  "used_for": [
+   "Beschäftigte nach Wirtschaftsbereichen je Gemeinde",
+   "Teilzeit",
+   "Auszubildende"
+  ]
+ },
+ "wikidata_people": {
+  "files": [
+   {
+    "file": "people.json",
+    "url": "https://query.wikidata.org/sparql",
+    "retrieved": "2026-11-27",
+    "sha256": "bd114fd785faf854d498dfbabe17e02d3dfe1e6d38b894254f92e3ab13bd9a5e",
+    "bytes": 11056
+   }
+  ],
+  "title": "Wikidata: Gemeindeoberhäupter und Landräte (P6 ohne Enddatum)",
+  "publisher": "Wikimedia Foundation / Wikidata-Community",
+  "homepage": "https://www.wikidata.org",
+  "license": "CC0 1.0",
+  "used_for": [
+   "Bürgermeister",
+   "Landräte"
+  ]
+ },
+ "wikipedia_people": {
+  "files": [
+   {
+    "file": "people.json",
+    "url": "https://de.wikipedia.org/w/api.php",
+    "retrieved": "2026-11-27",
+    "sha256": "f523376838936daf89c7d07486c6097fd85dca80ba572da8e56162acd89538f5",
+    "bytes": 31951
+   }
+  ],
+  "title": "Wikipedia (de): Infoboxen der Gemeinde- und Kreisartikel",
+  "publisher": "Wikipedia-Autorinnen und -Autoren",
+  "homepage": "https://de.wikipedia.org",
+  "license": "CC BY-SA 4.0",
+  "used_for": [
+   "Bürgermeister",
+   "Landräte"
+  ],
+  "vintage": "abgerufen 2026-11-27"
+ },
+ "btw25_wkr": {
+  "files": [
+   {
+    "file": "btw25_wkr_gemeinden.csv",
+    "url": "https://bundeswahlleiterin.de/dam/jcr/aa868597-0e60-476c-bd2b-279c1e9a142a/btw25_wkr_gemeinden_20241130_utf8.csv",
+    "retrieved": "2026-11-27",
+    "sha256": "37d7ac49b629817d4428585b23e1b89f5a59a36bb35dd39d139157ec6b360da0",
+    "bytes": 1365613
+   }
+  ],
+  "title": "Wahlkreise und zugeordnete Gemeinden, Bundestagswahl 2025",
+  "publisher": "Die Bundeswahlleiterin",
+  "homepage": "https://bundeswahlleiterin.de/bundestagswahlen/2025/ergebnisse/opendata.html",
+  "license": "Datenlizenz Deutschland – Namensnennung – 2.0",
+  "used_for": [
+   "Wahlkreis je Gemeinde"
+  ]
+ },
+ "abgeordnetenwatch": {
+  "files": [
+   {
+    "file": "mdb.json",
+    "url": "https://www.abgeordnetenwatch.de/api/v2/candidacies-mandates?parliament_period=161&type=mandate",
+    "retrieved": "2026-11-27",
+    "sha256": "810466104311b3d1f1c47865ade59b1b138a917ca12db86f85f5e042b17a828c",
+    "bytes": 9054
+   }
+  ],
+  "title": "abgeordnetenwatch.de API: Mandate Bundestag 2025–2029",
+  "publisher": "Parlamentwatch e. V.",
+  "homepage": "https://www.abgeordnetenwatch.de/api",
+  "license": "CC0 1.0",
+  "used_for": [
+   "Bundestagsabgeordnete je Wahlkreis"
+  ]
+ },
+ "mastr": {
+  "files": [
+   {
+    "file": "mastr.json",
+    "url": "https://www.marktstammdatenregister.de/MaStR/Einheit/EinheitJson/GetErweiterteOeffentlicheEinheitStromerzeugung",
+    "retrieved": "2026-11-27",
+    "sha256": "3d0e5dfe4e6ff505273889588ac760db46ca7b6a006b7197edc6457f598189a4",
+    "bytes": 39418
+   }
+  ],
+  "title": "Marktstammdatenregister: öffentliche Einheitenübersicht Stromerzeugung",
+  "publisher": "Bundesnetzagentur",
+  "homepage": "https://www.marktstammdatenregister.de",
+  "license": "Datenlizenz Deutschland – Namensnennung – 2.0",
+  "used_for": [
+   "Solaranlagen",
+   "Speicher",
+   "Windkraft",
+   "Großanlagen"
+  ],
+  "vintage": "abgerufen 2026-11-27"
  }
 }

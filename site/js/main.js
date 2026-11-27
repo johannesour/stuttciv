@@ -12,7 +12,7 @@ const optional = n => load(n).catch(() => null);
 async function boot() {
   const [world, cities, kreise, region] = await Promise.all(["world", "cities", "kreise", "region"].map(load));
   const extra = Object.fromEntries(await Promise.all(
-    ["lenses", "sources", "wonders", "resources", "infrastructure", "commuters", "districts", "military", "labels"]
+    ["lenses", "sources", "wonders", "resources", "infrastructure", "commuters", "districts", "military", "labels", "startups"]
       .map(async n => [n, await optional(n)])));
   const grid = new Grid(world.grid);
   const cam = new Camera(world.width, world.height);

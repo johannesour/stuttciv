@@ -23,11 +23,18 @@ TABLES = [
     ("13211-01-03-5", "GEMEIN", "2025", "2025"),   # Arbeitslose, Jahresdurchschnitt
     ("45412-01-03-5", "GEMEIN", "2024", "2024"),   # Beherbergung (Gemeinden)
     ("21311-01-01-4", "KREISE", "2024", "2024"),   # Studierende (Kreise)
+    ("71231-01-03-5", "GEMEIN", "2016", "2024", "reihe"),  # Steuern als Zeitreihe
+    ("52411-02-01-4", "KREISE", "2015", "2025"),   # Unternehmensinsolvenzen
+    ("52311-01-04-4", "KREISE", "2015", "2025"),   # Gewerbean- und -abmeldungen
+    ("42111-01-04-4", "KREISE", "2024", "2024"),   # Industrie: Betriebe, tätige Personen
+    ("42111-04-02-4", "KREISE", "2024", "2024"),   # Industrie: Umsatz, Auslandsumsatz
+    ("52111-02-01-4", "KREISE", "2024", "2024"),   # Niederlassungen nach Wirtschaftsabschnitten
+    ("52111-01-02-4", "KREISE", "2024", "2024"),   # Niederlassungen nach Größenklassen
 ]
 
 
-def fetch(name, var, y0, y1, force=False):
-    dest = OUT / f"{name}.csv"
+def fetch(name, var, y0, y1, tag=None, force=False):
+    dest = OUT / (f"{name}_{tag}.csv" if tag else f"{name}.csv")
     if dest.exists() and not force:
         return dest
     creds = env_credentials().get("genesis")

@@ -15,9 +15,17 @@ if uv run python -c "import sys; from common import env_credentials; sys.exit(0 
 else
   echo "  (Regionaldatenbank übersprungen: keine Zugangsdaten in .env)"
 fi
+uv run python build_sectors.py
+if [ -d ../raw/genesis ]; then uv run python build_economy.py; fi
+uv run python fetch_people.py
+uv run python fetch_mdb.py
+uv run python build_people.py
 uv run python build_cities.py
 uv run python fetch_wikidata.py
 uv run python build_layers.py
+uv run python build_startups.py
+uv run python fetch_mastr.py
+uv run python build_energy.py
 uv run python build_cities.py
 uv run python build_lenses.py
 uv run python build_districts.py
