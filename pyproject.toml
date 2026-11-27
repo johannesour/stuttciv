@@ -1,0 +1,15 @@
+[project]
+name = "stuttciv"
+version = "0.1.0"
+requires-python = ">=3.12"
+dependencies = [
+    "geopandas>=1.2.0",
+    "numpy>=2.5.5",
+    "openpyxl>=3.1.5",
+    "osmium>=4.3.2",
+    "pandas>=3.1.1",
+    "pyproj>=3.8.0",
+    "rasterio>=1.5.2",
+    "requests>=2.34.2",
+    "shapely>=2.2.0",
+]

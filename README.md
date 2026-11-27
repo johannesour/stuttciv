@@ -1,0 +1,45 @@
+# Stuttciv
+
+Die Region Stuttgart als Strategiespiel-Karte, nach dem Vorbild von [usaciv](https://karpathy.ai/usaciv/). Sie zeigt 179 Gemeinden auf einem Hex-Gitter, gebaut ausschließlich aus offenen Daten. Code und Grafik sind eigenständig.
+
+## Aufbau
+
+```
+pipeline/   Python (uv): lädt Quellen nach raw/, baut site/data/*.json
+site/       statische Seite (Vanilla-JS-Module, Canvas 2D), keine Build-Tools
+raw/        Download-Cache (nicht im Git)
+```
+
+## Starten
+
+```bash
+python3 pipeline/serve.py
+```
+
+Danach http://localhost:8417 öffnen.
+
+## Daten neu bauen
+
+```bash
+pipeline/run_all.sh
+```
+
+Die Zensus-2022-Linsen (Alter, Miete, Eigentum, Leerstand, Religion, Heizung) stammen aus den frei herunterladbaren 100-m-Gitterdaten und brauchen keinen Account. Für spätere Linsen aus der Regionaldatenbank (Wachstum, Steuern, Flächennutzung) liest die Pipeline Zugangsdaten aus `.env` (`GENESIS_TOKEN` oder `GENESIS_USER`/`GENESIS_PASSWORD`).
+
+## Quellen
+
+| Quelle | Wofür |
+|---|---|
+| BKG VG250 | Gemeinde- und Kreisgrenzen, Ortsmittelpunkte |
+| Destatis GV-ISys (31.12.2024) | Einwohner, Fläche |
+| BA Gemeindedaten (30.06.2025) | Beschäftigte am Wohn- und Arbeitsort, Pendler, Betriebe |
+| Pendleratlas der Statistischen Ämter (2024) | Pendlerströme, Tagesbevölkerung |
+| Zensus 2022, Gitterdaten 100 m | Alter, Miete, Wohneigentum, Leerstand, Religion, Heizenergie je Hex |
+| VGR der Länder (Kreise) | BIP, Erwerbstätige nach Branchen, verfügbares Einkommen |
+| Bundeswahlleiterin (BTW 2025) | Zweitstimmen und Wahlbeteiligung je Gemeinde |
+| Copernicus DEM GLO-30 | Höhe, Relief |
+| ESA WorldCover 2021 | Wald, Acker, Grünland, Bebauung |
+| OpenStreetMap (Geofabrik) | Flüsse, Straßen, Schiene, Bahnhöfe, Weinberge, Streuobst, Kraftwerke |
+| Wikidata | Fakten zu kuratierten Wundern, Hochschulen und Konzernsitzen |
+
+Jede Datei wird mit URL, Abrufdatum und SHA-256 in `pipeline/sources_registry.json` festgehalten und in der App unter „Quellen“ angezeigt. `pipeline/validate.py` prüft die Plausibilität.

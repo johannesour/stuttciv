@@ -1,0 +1,241 @@
+// Oberflächen-Steuerung: Topbar, Tooltip, Auswahl, Panels, Suche, URL-Hash, Linsen, Ebenen
+import { icon } from "./icons.js";
+import { fmtShort, fmtInt, fmt, fmtPct, slug, esc } from "./format.js";
+import { cityPanel, kreisPanel, regionPanel, wonderPanel } from "./panels.js";
+import { Lenses } from "./lenses.js";
+import { Layers } from "./layers.js";
+import { modals } from "./modals.js";
+import { CityView } from "./cityview.js";
+
+export class App {
+  constructor(d) {
+    Object.assign(this, d);
+    this.lensData = d.lenses; delete this.lenses;
+    this.byId = new Map(this.cities.map(c => [c.id, c]));
+    this.bySlug = new Map(this.cities.map(c => [slug(c.name), c]));
+    this.sel = null; this.selPath = null; this.hoverCell = -1;
+    this.animating = false;
+    this.panel = document.getElementById("panel");
+    this.tip = document.getElementById("tooltip");
+    this.map.overlays.push((ctx, info) => this.drawSelection(ctx, info));
+  }
+
+  init() {
+    this.lenses = new Lenses(this);
+    this.layers = new Layers(this);
+    this.cityview = new CityView(this);
+    this.map.overlays.unshift((ctx, info) => this.lenses.draw(ctx, info));
+    this.map.overlays.push((ctx, info) => this.layers.draw(ctx, info));
+    this.renderTopbar();
+    this.wireTools();
+    this.wireSearch();
+    addEventListener("hashchange", () => this.fromHash());
+    addEventListener("keydown", e => {
+      if (e.key === "Escape") { if (!document.getElementById("modal").hidden) modals.close(); else this.closePanel(); }
+      if (e.key === "/" && document.activeElement.tagName !== "INPUT") { e.preventDefault(); document.getElementById("search-input").focus(); }
+    });
+    this.fromHash();
+  }
+
+  // ── Topbar ─────────────────────────────────────────
+  yields() {
+    const r = this.region;
+    return [
+      { k: "pop", label: "Einwohner", v: r.population, c: "var(--y-pop)" },
+      { k: "food", label: "Nahrung: Beschäftigte in Land- und Forstwirtschaft", v: r.farm_jobs, c: "var(--y-food)" },
+      { k: "prod", label: "Produktion: Beschäftigte im Produzierenden Gewerbe", v: r.prod_jobs, c: "var(--y-prod)" },
+      { k: "gold", label: "Gold: Bruttoinlandsprodukt", v: r.gdp, c: "var(--y-gold)", eur: true },
+      { k: "sci", label: "Wissenschaft: Studierende", v: r.students, c: "var(--y-sci)", opt: true },
+      { k: "cul", label: "Kultur: Gästeübernachtungen", v: r.overnights, c: "var(--y-cul)", opt: true },
+      { k: "jobs", label: "Arbeitslose 2025 (Jahresdurchschnitt)", v: r.unemployed, c: "var(--parch)", opt: true },
+    ].filter(y => y.v != null);
+  }
+  renderTopbar() {
+    document.getElementById("brand").addEventListener("click", () => this.openRegion());
+    const el = document.getElementById("yields");
+    el.innerHTML = this.yields().map(y => `<button class="yield${y.opt ? " opt" : ""}" data-k="${y.k}" title="${esc(y.label)}" style="color:${y.c}">${icon(y.k)}<span class="v">${y.pct ? fmtPct(y.v) : fmtShort(y.v) + (y.eur ? " €" : "")}</span></button>`).join("");
+    el.addEventListener("click", e => { const b = e.target.closest(".yield"); if (b) modals.yieldReport(this, b.dataset.k); });
+  }
+
+  wireTools() {
+    const set = (id, k, fn) => { const b = document.getElementById(id); b.innerHTML = icon(k); b.addEventListener("click", fn); };
+    set("btn-advisors", "hall", () => modals.advisors(this));
+    set("btn-share", "share", () => this.share());
+    set("btn-help", "help", () => modals.help(this));
+    set("btn-pedia", "book", () => modals.sources(this));
+  }
+
+  // ── Suche ──────────────────────────────────────────
+  wireSearch() {
+    const inp = document.getElementById("search-input"), ul = document.getElementById("search-results");
+    let items = [], idx = 0;
+    const norm = s => s.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
+    const render = () => {
+      ul.innerHTML = items.map((it, i) => `<li role="option" aria-selected="${i === idx}" data-i="${i}"><span>${esc(it.label)}</span><small>${esc(it.sub)}</small></li>`).join("");
+      ul.hidden = !items.length;
+    };
+    inp.addEventListener("input", () => {
+      const q = norm(inp.value.trim());
+      idx = 0;
+      if (!q) { items = []; render(); return; }
+      const pool = [
+        ...this.cities.map(c => ({ label: c.name, sub: `${fmtShort(c.population)} · ${this.kreise[c.kreis].short}`, go: () => this.openCity(c), score: c.population })),
+        ...this.kreise.map((k, i) => ({ label: k.name, sub: k.ags === "08111" ? "Stadtkreis" : "Landkreis", go: () => this.openKreis(i), score: 1e7 })),
+        ...this.layers.searchables(),
+      ];
+      items = pool.filter(p => norm(p.label).includes(q))
+        .sort((a, b) => (norm(b.label).startsWith(q) - norm(a.label).startsWith(q)) || b.score - a.score).slice(0, 9);
+      render();
+    });
+    inp.addEventListener("keydown", e => {
+      if (e.key === "ArrowDown") { idx = Math.min(items.length - 1, idx + 1); render(); e.preventDefault(); }
+      if (e.key === "ArrowUp") { idx = Math.max(0, idx - 1); render(); e.preventDefault(); }
+      if (e.key === "Enter" && items[idx]) { items[idx].go(); inp.value = ""; items = []; render(); inp.blur(); }
+      if (e.key === "Escape") { inp.value = ""; items = []; render(); inp.blur(); }
+    });
+    ul.addEventListener("pointerdown", e => {
+      const li = e.target.closest("li"); if (!li) return;
+      e.preventDefault(); items[+li.dataset.i].go(); inp.value = ""; items = []; render(); inp.blur();
+    });
+    inp.addEventListener("blur", () => setTimeout(() => { ul.hidden = true; }, 150));
+  }
+
+  // ── Interaktion auf der Karte ──────────────────────
+  cellAtScreen(sx, sy) {
+    const [x, y] = this.cam.toWorld(sx, sy);
+    return this.grid.cellAt(x, y);
+  }
+  hover(sx, sy) {
+    const i = this.cellAtScreen(sx, sy);
+    const site = this.layers.hit(sx, sy);
+    if (i !== this.hoverCell) { this.hoverCell = i; this.request(); }
+    if (i < 0) return this.hideTooltip();
+    const w = this.world, t = w.tables;
+    const g = w.gem[i], c = g >= 0 ? this.cities[g] : null;
+    const terrain = [t.base[w.base[i]], t.feat[w.feat[i]], w.rel[i] ? t.rel[w.rel[i]] : ""].filter(Boolean).join(" · ");
+    let html = site ? this.layers.tooltip(site) : `<b>${c ? esc(c.name) : "Außerhalb der Region"}</b>`;
+    if (!site) {
+      if (c) html += `<div class="row"><span>${this.kreise[c.kreis].name}</span><span>${fmtShort(c.population)} EW</span></div>`;
+      html += `<div class="row"><span>Gelände</span><span>${terrain}</span></div><div class="row"><span>Höhe</span><span>${fmtInt(w.elev[i])} m ü. NHN</span></div>`;
+      html += this.lenses.tooltipRow(i);
+      const di = this.cityview.active && this.cityview.cellInfo(i);
+      if (di) html += `<div class="row"><span>Bezirk</span><span style="color:${di.cat.color}">${esc(di.cat.name)}${di.label ? " · " + esc(di.label) : ""}</span></div>`;
+    }
+    this.tip.innerHTML = html; this.tip.hidden = false;
+    const r = this.tip.getBoundingClientRect();
+    const x = Math.min(sx + 16, innerWidth - r.width - 8), y = Math.min(sy + 16, innerHeight - r.height - 8);
+    this.tip.style.left = x + "px"; this.tip.style.top = y + "px";
+  }
+  hideTooltip() { this.tip.hidden = true; if (this.hoverCell !== -1) { this.hoverCell = -1; this.request(); } }
+  click(sx, sy) {
+    const site = this.layers.hit(sx, sy);
+    if (site) return this.layers.open(site);
+    if (this.cityview.active) return this.cityview.click(sx, sy);
+    const i = this.cellAtScreen(sx, sy);
+    if (i < 0) return;
+    const g = this.world.gem[i];
+    if (g >= 0) this.openCity(this.cities[g], { fly: false });
+    else this.closePanel();
+  }
+
+  drawSelection(ctx, info) {
+    const z = info.z;
+    if (this.hoverCell >= 0 && !this.cityview.active) {
+      ctx.strokeStyle = "rgba(255,248,220,.9)"; ctx.lineWidth = 2 / z;
+      ctx.beginPath(); this.grid.path(ctx, this.hoverCell, 0.92); ctx.stroke();
+    }
+    if (this.selPath) {
+      ctx.strokeStyle = "rgba(16,20,22,.9)"; ctx.lineWidth = 6 / z; ctx.stroke(this.selPath);
+      ctx.strokeStyle = "#e8b923"; ctx.lineWidth = 3 / z; ctx.stroke(this.selPath);
+    }
+  }
+
+  // ── Panels ─────────────────────────────────────────
+  showPanel(html, onMount) {
+    this.panel.innerHTML = html; this.panel.hidden = false;
+    this.panel.querySelector(".close")?.addEventListener("click", () => this.closePanel());
+    const tabs = this.panel.querySelectorAll(".tabs button");
+    tabs.forEach(b => b.addEventListener("click", () => {
+      tabs.forEach(t => t.setAttribute("aria-selected", t === b));
+      this.panel.querySelectorAll("[data-tab]").forEach(s => s.hidden = s.dataset.tab !== b.dataset.t);
+      this.lastTab = b.dataset.t;
+    }));
+    this.panel.querySelectorAll("[data-city]").forEach(a => a.addEventListener("click", () => this.openCity(this.byId.get(a.dataset.city))));
+    this.panel.querySelectorAll("[data-kreis]").forEach(a => a.addEventListener("click", () => this.openKreis(+a.dataset.kreis)));
+    this.panel.querySelectorAll("[data-lens]").forEach(a => a.addEventListener("click", () => this.lenses.set(a.dataset.lens)));
+    this.panel.querySelectorAll("[data-wonder]").forEach(a => a.addEventListener("click", () => this.openWonder(this.wonders.wonders.find(w => w.id === a.dataset.wonder))));
+    this.panel.querySelectorAll("[data-cityview]").forEach(a => a.addEventListener("click", () => this.cityview.open(this.sel)));
+    onMount?.(this.panel);
+  }
+  closePanel() {
+    this.panel.hidden = true; this.sel = null; this.selPath = null;
+    this.banners?.setActive(null);
+    if (this.cityview.active) this.cityview.close();
+    if (location.hash) history.replaceState(null, "", location.pathname + location.search);
+    this.request();
+  }
+  openCity(c, { fly = true, tab } = {}) {
+    if (!c) return;
+    this.sel = c; this.selKind = "city";
+    this.selPath = this.map.outline(c.cells);
+    this.banners.setActive(c.id);
+    if (fly) {
+      const span = Math.sqrt(c.cells.length) * this.grid.W * 1.6;
+      const z = Math.min(2.2, Math.max(0.5, Math.min(this.cam.vw, this.cam.vh) / span / 1.4));
+      const dx = this.panel.hidden && innerWidth > 720 ? 0 : (innerWidth > 720 ? 210 / z : 0);
+      const dy = innerWidth > 720 ? 0 : this.cam.vh * 0.28 / z;   // Handy: Panel unten, Ort nach oben
+      this.cam.flyTo(c.x + dx, c.y + dy, z);
+    }
+    this.showPanel(cityPanel(this, c, tab || this.lastTab));
+    this.setHash(slug(c.name));
+    this.request();
+  }
+  openKreis(k) {
+    const kr = this.kreise[k];
+    const cells = []; this.world.owner.forEach((o, i) => { if (o === k) cells.push(i); });
+    this.sel = kr; this.selKind = "kreis"; this.selPath = this.map.outline(cells);
+    let x = 0, y = 0; for (const i of cells) { x += this.grid.cx[i]; y += this.grid.cy[i]; }
+    this.cam.flyTo(x / cells.length + (innerWidth > 720 ? 200 / 0.3 : 0), y / cells.length, 0.3);
+    this.banners.setActive(null);
+    this.showPanel(kreisPanel(this, k));
+    this.setHash("kreis-" + kr.short.toLowerCase());
+    this.request();
+  }
+  openWonder(w) {
+    if (!w) return;
+    const c = this.byId.get(w.city);
+    this.sel = w; this.selKind = "wonder";
+    this.selPath = this.map.outline([w.cell]);
+    this.banners.setActive(null);
+    this.cam.flyTo(w.x + (innerWidth > 720 ? 200 / 1.8 : 0), w.y, 1.8);
+    this.showPanel(wonderPanel(this, w));
+    this.setHash("wunder-" + slug(w.short));
+    this.request();
+  }
+  openRegion() {
+    this.sel = null; this.selPath = null; this.banners.setActive(null);
+    this.cam.flyTo(this.world.width / 2 + (innerWidth > 720 ? 160 / this.cam.minZ : 0), this.world.height / 2, this.cam.minZ * 1.05);
+    this.showPanel(regionPanel(this));
+    this.setHash("region");
+    this.request();
+  }
+
+  // ── Hash (nur einfache #namen) ─────────────────────
+  setHash(h) { if (location.hash.slice(1) !== h) history.replaceState(null, "", "#" + h); }
+  fromHash() {
+    const h = decodeURIComponent(location.hash.slice(1));
+    if (!h) return;
+    if (h === "region") return this.openRegion();
+    if (h.startsWith("kreis-")) { const k = this.kreise.findIndex(k => k.short.toLowerCase() === h.slice(6)); if (k >= 0) return this.openKreis(k); }
+    if (h.startsWith("wunder-")) { const w = this.wonders?.wonders.find(w => slug(w.short) === h.slice(7)); if (w) return this.openWonder(w); }
+    if (h.startsWith("linse-")) return this.lenses.set(h.slice(6));
+    const c = this.bySlug.get(h); if (c) this.openCity(c);
+  }
+  share() {
+    const url = location.href;
+    const done = () => modals.toast("Link kopiert");
+    try { navigator.clipboard.writeText(url).then(done, () => modals.shareFallback(url)); } catch { modals.shareFallback(url); }
+  }
+
+  frame(now) { this.cityview?.frame(now); }
+}
