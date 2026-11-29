@@ -2,11 +2,14 @@
 import { icon } from "./icons.js";
 import { fmt, fmtInt, fmtShort, esc } from "./format.js";
 import { KREIS_COLORS } from "./terrain.js";
+import { sprite, drawSprite, motifOf } from "./sprites.js";
+import { Transit } from "./transit.js";
 
 const LAYERS = [
   { id: "wonders", label: "Wunder", ic: "star", on: true },
   { id: "resources", label: "Ressourcen", ic: "gem", on: true },
-  { id: "transport", label: "Verkehr", ic: "train", on: true },
+  { id: "transit", label: "S- & U-Bahn", ic: "train", on: true },
+  { id: "transport", label: "Verkehr", ic: "car", on: true },
   { id: "startups", label: "Gründer", ic: "jobs", on: false },
   { id: "commuters", label: "Pendler", ic: "route", on: false },
   { id: "military", label: "Militär", ic: "shield", on: false },
@@ -43,13 +46,14 @@ export class Layers {
     this.state = Object.fromEntries(LAYERS.map(l => [l.id, l.on]));
     this.hits = [];
     this.resTypes = new Map((app.resources?.types ?? []).map(t => [t.id, t]));
+    this.transit = app.transit ? new Transit(app.transit) : null;
     this.prepare();
     this.renderToggles();
   }
 
   available(id) {
     const a = this.app;
-    return { wonders: a.wonders, resources: a.resources, transport: a.infrastructure, commuters: a.commuters, military: a.military, startups: a.startups }[id];
+    return { wonders: a.wonders, resources: a.resources, transport: a.infrastructure, transit: a.transit, commuters: a.commuters, military: a.military, startups: a.startups }[id];
   }
 
   renderToggles() {
@@ -89,8 +93,14 @@ export class Layers {
     if (this.state.transport && app.infrastructure) this.drawTransport(ctx, info);
     if (this.state.commuters && this.routes.length) this.drawCommuters(ctx, info);
     else app.animating = app.cityview?.active ?? false;
+    if (this.state.transit && this.transit) {
+      const cam = app.cam, dpr = app.map.dpr;
+      ctx.save(); ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      this.transit.draw(ctx, (x, y) => cam.toScreen(x, y), { z, style: "civ", view: [cam.vw, cam.vh], labels: !app.cityview?.active });
+      ctx.restore();
+    } else if (this.transit) this.transit.hits = [];
     if (app.cityview?.active) return;
-    // Medaillons in Bildschirmkoordinaten
+    // Illustrationen in Bildschirmkoordinaten
     const items = [];
     if (this.state.resources && app.resources) for (const r of app.resources.items) {
       const minZ = r.type === "thermal" || r.type === "wine" || r.type === "mastr_wind" ? 0.2 : r.type === "orchard" || r.type === "quarry" || r.type.startsWith("mastr_") ? 0.45 : 0.6;
@@ -108,7 +118,7 @@ export class Layers {
     }
     if (this.state.startups && app.startups) for (const st of app.startups.items) if (z > .25) items.push({ kind: "startup", it: st, glyph: st.kind === "coworking" ? "company" : st.kind === "maker" ? "quarry" : "science", color: "#8cc152", r: 8, label: z > 1.2 ? st.name : null });
     if (this.state.military && app.military) for (const m of app.military.sites) if (z > .3) items.push({ kind: "military", it: m, glyph: "military", color: m.us ? "#5aa9e6" : "#8a9a6a", r: 8, label: z > 1.2 ? m.name : null });
-    this.drawMedallions(ctx, items, info);
+    this.drawSprites(ctx, items, info);
   }
 
   drawLabels(ctx, info) {
@@ -135,7 +145,7 @@ export class Layers {
     ctx.save(); ctx.lineCap = "round"; ctx.lineJoin = "round";
     // Schiene: dunkle Linie mit hellen Querstrichen (klassische Kartensignatur)
     const rw = (z < 0.5 ? 0.9 : 1.3) / z;   // Bildschirm-Pixel → Welt
-    if (z > 0.45) { ctx.strokeStyle = "rgba(150,100,190,.85)"; ctx.lineWidth = rw * 0.9; ctx.stroke(this.rail.stadtbahn); }
+    if (z > 0.45 && !(this.state.transit && this.transit)) { ctx.strokeStyle = "rgba(150,100,190,.85)"; ctx.lineWidth = rw * 0.9; ctx.stroke(this.rail.stadtbahn); }
     for (const k of z < 0.35 ? ["main"] : ["branch", "main"]) {
       ctx.strokeStyle = "#2a2622"; ctx.lineWidth = rw * (k === "main" ? 1.6 : 1.1); ctx.stroke(this.rail[k]);
       if (z > 0.5) { ctx.strokeStyle = "#efe6cf"; ctx.lineWidth = rw * (k === "main" ? 0.8 : 0.5); ctx.setLineDash([4 / z, 4 / z]); ctx.stroke(this.rail[k]); ctx.setLineDash([]); }
@@ -203,6 +213,35 @@ export class Layers {
     this.app.animating = true;
   }
 
+  // Gebäude-Illustrationen statt Medaillons: Größe wächst mit dem Zoom, Fußpunkt auf dem Ort
+  drawSprites(ctx, items, info) {
+    const cam = this.app.cam, dpr = this.app.map.dpr, z = info.z;
+    const f = Math.max(.62, Math.min(1.55, .5 + z * .55));
+    ctx.save();
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const placed = [];
+    items.sort((a, b) => b.r - a.r);
+    for (const m of items) {
+      const [sx, sy] = cam.toScreen(m.it.x, m.it.y);
+      const size = m.r * 3.3 * f, cy = sy - size * .32;
+      if (sx < -size || sy < -size || sx > cam.vw + size || sy > cam.vh + size) continue;
+      if (placed.some(p => Math.abs(p[0] - sx) < (p[2] + size) * .36 && Math.abs(p[1] - cy) < (p[2] + size) * .3)) continue;
+      placed.push([sx, cy, size]);
+      const foot = sy + size * .12;
+      ctx.fillStyle = "rgba(0,0,0,.32)"; ctx.beginPath(); ctx.ellipse(sx + 2, foot, size * .42, size * .1, 0, 0, 7); ctx.fill();
+      drawSprite(ctx, sprite(motifOf(m.kind, m.it), "civ", size, m.color, m.it), sx, foot);
+      if (m.label) {
+        ctx.font = `600 11.5px "Alegreya Sans", sans-serif`; ctx.textBaseline = "middle"; ctx.textAlign = "center";
+        const text = m.val ? `${m.label} · ${m.val}` : m.label, w = ctx.measureText(text).width;
+        ctx.fillStyle = "rgba(16,20,22,.85)"; ctx.beginPath(); ctx.roundRect(sx - w / 2 - 5, foot + 4, w + 10, 16, 3); ctx.fill();
+        ctx.fillStyle = m.color; ctx.fillRect(sx - w / 2 - 5, foot + 4, 2.5, 16);
+        ctx.fillStyle = "#efe6cf"; ctx.fillText(text, sx, foot + 12.5);
+      }
+      this.hits.push({ sx, sy: cy, r: size * .45, m });
+    }
+    ctx.restore();
+  }
+
   drawMedallions(ctx, items, info) {
     const cam = this.app.cam, dpr = this.app.map.dpr;
     ctx.save();
@@ -237,6 +276,8 @@ export class Layers {
 
   hit(sx, sy) {
     for (let i = this.hits.length - 1; i >= 0; i--) { const h = this.hits[i]; if (Math.hypot(h.sx - sx, h.sy - sy) <= h.r) return h.m; }
+    const st = this.state.transit && this.transit?.hit(sx, sy);
+    if (st) return { kind: "stop", it: st };
     return null;
   }
 
@@ -259,12 +300,14 @@ export class Layers {
     if (m.kind === "airport") return `<b>${esc(it.name)}</b><div class="row"><span>Verkehrsflughafen (STR)</span><span>${esc(city)}</span></div>`;
     if (m.kind === "port") return `<b>${esc(it.name)}</b><div class="row"><span>${esc(it.type)}</span><span>${esc(city)}</span></div>`;
     if (m.kind === "startup") return `<b>${esc(it.name)}</b><div class="row"><span>${esc(this.app.startups.kinds[it.kind])}</span><span>${esc(city)}</span></div>${it.website ? `<div class="row"><span>Website</span><span>${esc(it.website.replace(/^https?:\/\//, "").slice(0, 34))}</span></div>` : ""}`;
+    if (m.kind === "stop") return `<b>${esc(it.name)}</b><div class="row"><span>${it.mode === "s" ? "S-Bahn" : "Stadtbahn"}${city ? " · " + esc(city) : ""}</span></div><div class="badges">${this.transit.badges(it)}</div>`;
     if (m.kind === "military") return `<b>${esc(it.name)}</b><div class="row"><span>${esc(it.operator)}</span><span>${fmtInt(it.area_ha)} ha</span></div>`;
     return "";
   }
 
   open(m) {
     const c = m.it.city ? this.app.byId.get(m.it.city) : null;
+    if (m.kind === "stop") { this.app.cam.flyTo(m.it.x, m.it.y, Math.max(this.app.cam.z, 2)); this.app.request(); return; }
     if (m.kind === "wonder") return this.app.openWonder(m.it);
     if (c) this.app.openCity(c);
   }
@@ -276,6 +319,7 @@ export class Layers {
     for (const k of this.app.kreise) if (k.landrat) out.push({ label: k.landrat.name, sub: `${k.landrat.title} ${k.name}`, go: () => this.app.openKreis(this.app.kreise.indexOf(k)), score: 3e5 });
     for (const m of this.app.region.mdb ?? []) out.push({ label: m.name, sub: `MdB, WK ${m.wk} ${this.app.region.wahlkreise[m.wk] ?? ""}`, go: () => { const c = this.app.cities.find(c => c.wahlkreise?.includes(m.wk)); if (c) this.app.openCity(c, { tab: "politics" }); }, score: 1e5 });
     for (const st of this.app.startups?.items ?? []) out.push({ label: st.name, sub: this.app.startups.kinds[st.kind], go: () => { this.app.cam.flyTo(st.x, st.y, 2.2); this.app.request(); }, score: 2 });
+    for (const s of this.transit?.stops ?? []) out.push({ label: s.name, sub: (s.mode === "s" ? "S-Bahn · " : "Stadtbahn · ") + this.transit.linesOf(s).map(l => l.ref).join(" "), go: () => { this.state.transit = true; this.app.cam.flyTo(s.x, s.y, 2.4); this.app.request(); }, score: 1.5 });
     for (const s of this.app.infrastructure?.stations ?? []) if (s.kind !== "halt") out.push({ label: s.name, sub: "Bahnhof", go: () => { this.app.cam.flyTo(s.x, s.y, 2.4); this.app.request(); }, score: 1 });
     return out;
   }

@@ -306,3 +306,7 @@ body[data-look="scifi"] .welcome-card .num, body[data-look="scifi"] .welcome-car
   #btn-advisors, #btn-share { display: none !important; }
 }
 @media (max-width: 520px) { #topbar .yields { display: none; } #topbar .spacer { flex: 1; } }
+
+/* Linienkennzeichen S-Bahn / Stadtbahn */
+.badges { display: flex; flex-wrap: wrap; gap: 3px; margin-top: 5px; }
+.line-badge { display: inline-block; min-width: 26px; padding: 1px 5px; border-radius: 4px; color: #fff; font: 800 11px/1.4 var(--f-body, system-ui); text-align: center; text-shadow: 0 1px 1px rgb(0 0 0 / .35); }

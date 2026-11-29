@@ -2,6 +2,8 @@
 // Eigener Renderer mit eigener DOM-Ebene (#scifi); läuft nur, solange der Look aktiv ist.
 import { formatValue } from "./lenses.js";
 import { icon } from "./icons.js";
+import { sprite, drawSprite, motifOf } from "./sprites.js";
+import { Transit } from "./transit.js";
 
 const nf = d => new Intl.NumberFormat("de-DE", { maximumFractionDigits: d, minimumFractionDigits: d });
 const N0 = nf(0).format, N1 = nf(1).format, N2 = nf(2).format;
@@ -18,6 +20,7 @@ const QUICK = [
   { id: "vote_gruene", code: "GRN", name: "Grüne Zweitstimmen", short: "Grüne" },
 ];
 const SIGNALS = [
+  { id: "transit", label: "S- & U-Bahn", hint: "VVS-Liniennetz, 25 Linien", on: true },
   { id: "flow", label: "Transitströme", hint: "Pendler", on: true },
   { id: "lbl", label: "Kolonie-Kennungen", hint: "Namen", on: true },
   { id: "wonders", label: "Wunder", hint: "Bauwerke, Museen, Natur", on: true },
@@ -124,6 +127,7 @@ export class SciFi {
     this.sel = null; this.selKind = null; this.hover = -1; this.hoverSite = null; this.anim = null; this.fly = null;
     this.active = false; this.raf = 0; this.lastRender = 0; this.built = false;
     this.sig = Object.fromEntries(SIGNALS.map(s => [s.id, s.on]));
+    this.transit = data.transit ? new Transit(data.transit) : null;
   }
 
   q(s) { return this.root.querySelector(s); }
@@ -379,6 +383,10 @@ export class SciFi {
       ctx.closePath(); ctx.strokeStyle = color; ctx.lineWidth = 2; ctx.shadowColor = color; ctx.shadowBlur = 10; ctx.stroke(); ctx.shadowBlur = 0;
     };
     if (this.hover >= 0 && W.owner[this.hover] >= 0 && !this.hoverSite) outline(this.hover, "#ffb020");
+    if (this.sig.transit && this.transit) {
+      const sel = this.selKind === "stop" ? new Set(this.transit.linesOf(this.sel).map(l => l.ref)) : null;
+      this.transit.draw(ctx, this.transitProj(), { z: this.cam.z, style: "scifi", view: [this.vw, this.vh], labels: this.sig.lbl, focus: sel });
+    }
     if (this.sig.flow) this.drawFlows(t);
     this.drawSites(t);
     this.drawBeacons(t);
@@ -413,19 +421,25 @@ export class SciFi {
       }
     }
   }
-  drawSites() {
-    const ctx = this.ctx, z = this.cam.z;
-    for (const s of this.visibleSites()) {
-      if (!s.big && s.layer === "resources" && z < .3) continue;
-      const [x, y] = this.toScreen(...this.siteBase(s));
-      if (x < -20 || x > this.vw + 20 || y < -40 || y > this.vh + 20) continue;
-      const on = this.hoverSite === s || this.sel === s, r = (s.big ? 6 : 4.5) + (on ? 2 : 0), top = y - 12;
-      ctx.strokeStyle = s.color; ctx.globalAlpha = .7; ctx.lineWidth = 1;
-      ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x, top); ctx.stroke(); ctx.globalAlpha = 1;
-      ctx.beginPath(); ctx.moveTo(x, top - r); ctx.lineTo(x + r, top); ctx.lineTo(x, top + r); ctx.lineTo(x - r, top); ctx.closePath();
-      ctx.fillStyle = "rgba(4,10,18,.85)"; ctx.fill();
-      ctx.lineWidth = on ? 2 : 1.4; ctx.strokeStyle = s.color; if (on) { ctx.shadowColor = s.color; ctx.shadowBlur = 10; } ctx.stroke(); ctx.shadowBlur = 0;
-      ctx.fillStyle = s.color; ctx.fillRect(x - 1.2, top - 1.2, 2.4, 2.4);
+  siteSize(s) { const f = Math.max(.65, Math.min(1.6, .55 + this.cam.z * .55)); return (s.big || s.layer === "wonders" ? 36 : s.layer === "resources" ? 26 : 30) * f; }
+  drawSites(t) {
+    const ctx = this.ctx, z = this.cam.z, placed = [];
+    const list = this.visibleSites().filter(s => s.layer !== "resources" || s.big || z >= .3);
+    for (const s of list) s._xy = this.toScreen(...this.siteBase(s));
+    list.sort((a, b) => a._xy[1] - b._xy[1]);
+    this.siteHits = [];
+    for (const s of list) {
+      const [x, y] = s._xy, size = this.siteSize(s);
+      if (x < -size || x > this.vw + size || y < -size || y > this.vh + size * 2) continue;
+      const on = this.hoverSite === s || this.sel === s;
+      if (!on && placed.some(p => Math.abs(p[0] - x) < (p[2] + size) * .32 && Math.abs(p[1] - y) < (p[2] + size) * .25)) continue;
+      placed.push([x, y, size]);
+      const pulse = .5 + .5 * Math.sin(t / 700 + s.x);
+      ctx.beginPath(); ctx.ellipse(x, y, size * .42, size * .42 * T * .5, 0, 0, Math.PI * 2);
+      ctx.strokeStyle = s.color; ctx.globalAlpha = on ? .9 : .35 + pulse * .25; ctx.lineWidth = on ? 1.6 : 1; ctx.stroke(); ctx.globalAlpha = 1;
+      const img = sprite(motifOf(s.kind, s.ref), "scifi", on ? size * 1.15 : size, s.color, s.ref);
+      ctx.globalAlpha = on ? 1 : .92; drawSprite(ctx, img, x, y); ctx.globalAlpha = 1;
+      this.siteHits.push({ x, y: y - size * .4, r: size * .42, s });
     }
   }
   drawBeacons(t) {
@@ -517,7 +531,7 @@ export class SciFi {
     el.querySelector(`[aria-pressed="true"]`)?.scrollIntoView({ block: "center" });
   }
   buildToggles() {
-    const avail = { flow: this.routes.length, lbl: 1, wonders: this.d.wonders, resources: this.d.resources, transport: this.d.infrastructure, startups: this.d.startups, military: this.d.military };
+    const avail = { transit: this.transit, flow: this.routes.length, lbl: 1, wonders: this.d.wonders, resources: this.d.resources, transport: this.d.infrastructure, startups: this.d.startups, military: this.d.military };
     const box = this.q(".toggles");
     box.innerHTML = SIGNALS.filter(s => avail[s.id]).map(s => `<label><input type="checkbox" data-t="${s.id}" ${this.sig[s.id] ? "checked" : ""}><span>${s.label}<small>${s.hint}</small></span></label>`).join("");
     box.addEventListener("change", e => {
@@ -634,6 +648,14 @@ export class SciFi {
       ${rows.map(([a, b]) => `<div class="cmd"><span>${esc(a)}</span><span>${s.kind === "startup" && a === "Website" ? b : esc(b)}</span></div>`).join("")}
       ${r.wikipedia ? `<div class="acts"><a href="${esc(r.wikipedia)}" target="_blank" rel="noopener">Wikipedia ▸</a></div>` : ""}`, "site", s);
   }
+  showStop(st) {
+    const c = this.cityById.get(st.city), lines = this.transit.linesOf(st);
+    this.openDossier(`<div class="class">TRANSITKNOTEN · ${st.mode === "s" ? "S-BAHN" : "STADTBAHN"}</div>
+      <h1>${esc(st.name)}</h1><div class="sub">${c ? `KOLONIE <button type="button" class="lnk" data-city="${c.id}">${esc(c.name.toUpperCase())}</button> · ` : ""}${lines.length} LINIE${lines.length > 1 ? "N" : ""}</div>
+      <h3>Linien</h3>
+      ${lines.map(l => `<div class="cmd"><span class="badges"><span class="line-badge" style="background:${l.colour}">${l.ref}</span></span><span>${esc(l.name.replace(/\s*=>\s*/g, " – "))}</span></div>`).join("")}
+      <p class="note">Liniennetz aus OpenStreetMap-Routen des VVS (S-Bahn: DB Regio, Stadtbahn: SSB).</p>`, "stop", st);
+  }
   showSector(k) {
     const kr = this.kreise[k]; if (!kr) return;
     const top = this.citiesByPop.filter(c => c.kreis === k).slice(0, 8);
@@ -690,6 +712,7 @@ export class SciFi {
     const pool = [
       ...this.cities.map(c => ({ label: c.name, sub: `KOLONIE · ${N0(c.population)}`, go: () => this.focusCity(c), score: c.population })),
       ...this.kreise.map((k, i) => ({ label: k.name, sub: "SEKTOR", go: () => this.showSector(i), score: 1e7 })),
+      ...(this.transit?.stops || []).map(st => ({ label: st.name, sub: (st.mode === "s" ? "S-BAHN " : "STADTBAHN ") + this.transit.linesOf(st).map(l => l.ref).join(" "), go: () => { this.sig.transit = true; this.syncToggles(); this.flyTo(st.x, PY(st.y, this.H[this.grid.cellAt(st.x, st.y)] || 0), Math.max(this.cam.z, 1.6)); this.showStop(st); }, score: 1 })),
       ...this.sites.filter(s => s.layer === "wonders" || s.layer === "transport").map(s => ({ label: s.name, sub: (s.sub || "").toUpperCase(), go: () => { this.sig[s.layer] = true; this.syncToggles(); this.flyTo(...this.siteBase(s), Math.max(this.cam.z, 1.3)); this.showSite(s); }, score: 0 })),
     ];
     this.searchItems = pool.filter(p => norm(p.label).includes(q)).sort((a, b) => (norm(b.label).startsWith(q) - norm(a.label).startsWith(q)) || b.score - a.score).slice(0, 8);
@@ -707,6 +730,7 @@ export class SciFi {
     const tip = this.q(".sf-tip"), W = this.W;
     let html = "";
     if (this.hoverSite) html = `<b>${esc(this.hoverSite.name)}</b><span>${esc(this.hoverSite.sub || "")}</span>`;
+    else if (this.hoverStop) html = `<b>${esc(this.hoverStop.name)}</b><span>${this.hoverStop.mode === "s" ? "S-BAHN" : "STADTBAHN"}</span><div class="badges">${this.transit.badges(this.hoverStop)}</div>`;
     else if (this.hover >= 0 && W.owner[this.hover] >= 0) {
       const c = this.cities[W.gem[this.hover]];
       html = `<b>${esc(c?.name || "–")}</b><span>${this.lens ? `${esc(this.lens.name)}: ${this.fmt(this.lens, this.val(this.lens, this.hover))}` : `${N0(c?.population ?? 0)} Einwohner · ${N0(W.elev[this.hover])} m`}</span>`;
@@ -770,15 +794,17 @@ export class SciFi {
         if (moved > 6) { this.hideTip(); this.q(".sf-hint").hidden = true; }
       }
       this.hoverSite = this.nearestSite(e.clientX, e.clientY);
+      this.hoverStop = this.hoverSite ? null : this.nearestStop(e.clientX, e.clientY);
       this.hover = this.pick(e.clientX, e.clientY); this.probe(this.hover);
-      cvs.style.cursor = this.hoverSite || this.nearestCity(e.clientX, e.clientY) ? "pointer" : "crosshair";
+      cvs.style.cursor = this.hoverSite || this.hoverStop || this.nearestCity(e.clientX, e.clientY) ? "pointer" : "crosshair";
       if (!drag && e.pointerType === "mouse") this.showTip(e.clientX, e.clientY);
     });
     const up = e => {
       pts.delete(e.pointerId);
       if (drag && moved < 6 && e.type === "pointerup") {
-        const site = this.nearestSite(e.clientX, e.clientY);
+        const site = this.nearestSite(e.clientX, e.clientY), stop = !site && this.nearestStop(e.clientX, e.clientY);
         if (site) this.showSite(site);
+        else if (stop) this.showStop(stop);
         else {
           const c = this.pick(e.clientX, e.clientY);
           const city = this.nearestCity(e.clientX, e.clientY) || (c >= 0 && this.W.gem[c] >= 0 ? this.cities[this.W.gem[c]] : null);
@@ -810,13 +836,14 @@ export class SciFi {
     return best;
   }
   nearestSite(sx, sy) {
-    let best = null, bd = 11;
-    for (const s of this.visibleSites()) {
-      if (!s.big && s.layer === "resources" && this.cam.z < .3) continue;
-      const [x, y] = this.toScreen(...this.siteBase(s)); const d = Math.hypot(x - sx, y - 12 - sy);
-      if (d < bd) { bd = d; best = s; }
-    }
+    let best = null, bd = 1e9;
+    for (const h of this.siteHits || []) { const d = Math.hypot(h.x - sx, h.y - sy); if (d < h.r && d < bd) { bd = d; best = h.s; } }
     return best;
+  }
+  nearestStop(sx, sy) { return this.sig.transit && this.transit ? this.transit.hit(sx, sy) : null; }
+  transitProj() {
+    const g = this.grid, H = this.H;
+    return (x, y) => { const c = g.cellAt(x, y); return this.toScreen(x, PY(y, c >= 0 ? H[c] : 0)); };
   }
   zoomAt(sx, sy, f) {
     const cam = this.cam, [px, py] = this.toProj(sx, sy);

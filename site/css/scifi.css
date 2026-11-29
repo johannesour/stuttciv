@@ -199,3 +199,6 @@
   .look-switch button .nm-long, .look-switch kbd { display: none }
 }
 #scifi .sf-all span { margin-left: 10px }
+#scifi .line-badge { color: #fff; border-radius: 0; font: 600 10px/1.5 var(--f-mono); }
+#scifi .sf-tip .badges { margin-top: 4px }
+#scifi .sf-dossier .note { margin: 12px 0 0; font-size: 10px; color: var(--mute); line-height: 1.5 }
