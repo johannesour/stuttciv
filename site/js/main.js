@@ -5,6 +5,8 @@ import { MapRenderer } from "./map.js";
 import { Banners } from "./banners.js";
 import { Minimap } from "./minimap.js";
 import { App } from "./app.js";
+import { SciFi } from "./scifi.js";
+import { slug } from "./format.js";
 
 const load = n => fetch(`data/${n}.json`).then(r => { if (!r.ok) throw new Error(`${n}.json: ${r.status}`); return r.json(); });
 const optional = n => load(n).catch(() => null);
@@ -38,7 +40,8 @@ async function boot() {
   };
   const request = () => { if (!raf) raf = requestAnimationFrame(frame); };
   app.request = request; mini.onMove = request;
-  addEventListener("resize", () => { map.resize(); request(); });
+  addEventListener("resize", () => { if (!appEl.hidden) { map.resize(); request(); } sf?.onResize(); });
+  const appEl = document.getElementById("app"); let sf = null;
 
   // Eingabe: Ziehen, Rad, Pinch
   const pts = new Map(); let lastPinch = 0, moved = false, downAt = null;
@@ -73,6 +76,36 @@ async function boot() {
 
   app.init();
   request();
+
+  // Look-Umschalter: Civ ⟷ Sci-Fi. Kamera, Auswahl und Linse wandern mit.
+  sf = new SciFi(document.getElementById("scifi"), { world, cities, region, commuters: extra.commuters, lenses: extra.lenses },
+    { onSelect: c => app.setHash(slug(c.name)) });
+  const sw = document.getElementById("look-switch"), brand = document.getElementById("brand");
+  let look = "civ";
+  const setLook = (next, { save = true } = {}) => {
+    if (next === look) return;
+    look = next;
+    if (next === "scifi") {
+      sf.show({ camera: { x: cam.x, y: cam.y, z: cam.z }, city: app.selKind === "city" ? app.sel : null, lensId: app.lenses.active?.id || null });
+      sf.switchSlot.append(sw); appEl.hidden = true; app.hideTooltip();
+    } else {
+      const st = sf.hide();
+      brand.after(sw); appEl.hidden = false; map.resize();
+      cam.anim = null; cam.x = st.camera.x; cam.y = st.camera.y; cam.z = st.camera.z; cam.clamp();
+      if (st.city && app.sel !== st.city) app.openCity(st.city, { fly: false });
+      if ((app.lenses.active?.id || null) !== st.lensId) app.lenses.set(st.lensId);
+      request();
+    }
+    document.body.dataset.look = next;
+    sw.querySelectorAll("button").forEach(b => b.setAttribute("aria-pressed", b.dataset.look === next));
+    if (save) try { localStorage.setItem("stuttciv-look", next); } catch { /* Speicher gesperrt */ }
+  };
+  sw.addEventListener("click", e => { const b = e.target.closest("button"); if (b) setLook(b.dataset.look); });
+  addEventListener("keydown", e => {
+    if ((e.key === "t" || e.key === "T") && !e.metaKey && !e.ctrlKey && !e.altKey && !e.target.closest?.("input, textarea")) setLook(look === "civ" ? "scifi" : "civ");
+  });
+  let saved = null; try { saved = localStorage.getItem("stuttciv-look"); } catch { /* Speicher gesperrt */ }
+  if (saved === "scifi") setLook("scifi", { save: false });
   const ld = document.getElementById("loading");
   ld.classList.add("gone"); setTimeout(() => ld.remove(), 600);
 }

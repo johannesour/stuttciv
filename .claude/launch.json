@@ -1,1 +1,1 @@
-{ "version": "0.0.1", "configurations": [ { "name": "stuttciv", "runtimeExecutable": "python3", "runtimeArgs": ["/Users/jo/Dev/stuttciv/pipeline/serve.py", "8417"], "port": 8417 } ] }
+{ "version": "0.0.1", "configurations": [ { "name": "stuttciv", "runtimeExecutable": "python3", "runtimeArgs": ["/Users/jo/Dev/stuttciv/pipeline/serve.py", "8417"], "port": 8417 }, { "name": "mockups", "runtimeExecutable": "python3", "runtimeArgs": ["/Users/jo/Dev/stuttciv/pipeline/serve.py", "8418", "mockups"], "port": 8418 } ] }

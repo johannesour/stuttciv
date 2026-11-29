@@ -1,0 +1,498 @@
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Stuttciv Ansichten</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Condensed:wght@500;600&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: Atlasblatt – Kopfzeile mit Reitern, darunter je Ansicht Karte links, Erklärung und Nebenansicht rechts */
+:root {
+  --bg: #f3f5f7; --panel: #ffffff; --ink: #18222d; --muted: #5d6b79; --rule: #d6dde4;
+  --accent: #c0353a; --gold: #b88a0e; --land: #e4e9ee; --line: #ffffff; --kreis: #18222d;
+  --cdu: #2f3338; --afd: #0a8fd1; --gruene: #3f8f2a; --spd: #d9101a;
+  --f-head: "IBM Plex Sans Condensed", "Arial Narrow", system-ui, sans-serif;
+  --f-body: "IBM Plex Sans", system-ui, -apple-system, sans-serif;
+  --f-num: "IBM Plex Mono", ui-monospace, Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #11161c; --panel: #182029; --ink: #e6ebf0; --muted: #94a3b2; --rule: #2b3642;
+  --accent: #e8b923; --gold: #e8b923; --land: #232d38; --line: #11161c; --kreis: #e6ebf0;
+  --cdu: #a3a8ae; --afd: #3db3ee; --gruene: #6cc04a; --spd: #ff5a5f; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #11161c; --panel: #182029; --ink: #e6ebf0; --muted: #94a3b2; --rule: #2b3642;
+  --accent: #e8b923; --gold: #e8b923; --land: #232d38; --line: #11161c; --kreis: #e6ebf0;
+  --cdu: #a3a8ae; --afd: #3db3ee; --gruene: #6cc04a; --spd: #ff5a5f; color-scheme: dark }
+
+* { box-sizing: border-box }
+body { background: var(--bg); color: var(--ink); font: 15px/1.5 var(--f-body); }
+.wrap { max-width: 1320px; margin: 0 auto; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); padding-block: 20px 48px; }
+header.top { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 12px 32px; border-bottom: 2px solid var(--ink); padding-bottom: 12px; }
+.brand { font: 600 13px/1 var(--f-head); letter-spacing: .14em; text-transform: uppercase; color: var(--muted) }
+.brand b { color: var(--accent) }
+h1 { font: 600 clamp(24px, 3.2vw, 34px)/1.1 var(--f-head); margin: 6px 0 0; text-wrap: balance }
+nav.tabs { display: flex; gap: 4px; flex-wrap: wrap }
+nav.tabs a { font: 500 14px/1 var(--f-head); letter-spacing: .04em; color: var(--muted); text-decoration: none; padding: 10px 14px; border: 1px solid var(--rule); border-radius: 3px; background: var(--panel); display: flex; gap: 8px; align-items: baseline }
+nav.tabs a span { font: 400 11px var(--f-num); color: var(--muted) }
+nav.tabs a[aria-current="page"] { color: var(--bg); background: var(--ink); border-color: var(--ink) }
+nav.tabs a[aria-current="page"] span { color: var(--bg); opacity: .7 }
+nav.tabs a:focus-visible, button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px }
+
+.view { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); gap: 24px 32px; margin-top: 22px }
+@media (max-width: 900px) { .view { grid-template-columns: 1fr } }
+.lead { font-size: 16px; max-width: 62ch; margin: 0 0 6px }
+.kicker { font: 600 12px/1 var(--f-head); letter-spacing: .12em; text-transform: uppercase; color: var(--accent); margin: 0 0 8px }
+h2 { font: 600 22px/1.2 var(--f-head); margin: 0 0 8px; text-wrap: balance }
+h3 { font: 600 14px/1.2 var(--f-head); letter-spacing: .06em; text-transform: uppercase; margin: 0 0 8px; color: var(--muted) }
+.side { display: flex; flex-direction: column; gap: 22px; min-width: 0 }
+.card { background: var(--panel); border: 1px solid var(--rule); border-radius: 4px; padding: 16px; min-width: 0 }
+.controls { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: end; margin-bottom: 12px }
+label.ctl { display: flex; flex-direction: column; gap: 4px; font: 500 11px var(--f-head); letter-spacing: .08em; text-transform: uppercase; color: var(--muted) }
+select, input[type=search] { font: 14px var(--f-body); color: var(--ink); background: var(--panel); border: 1px solid var(--rule); border-radius: 3px; padding: 7px 9px; min-width: 0; max-width: 100% }
+.seg { display: inline-flex; border: 1px solid var(--rule); border-radius: 3px; overflow: hidden }
+.seg button { font: 500 13px var(--f-head); background: var(--panel); color: var(--muted); border: 0; padding: 8px 12px; cursor: pointer }
+.seg button[aria-pressed="true"] { background: var(--ink); color: var(--bg) }
+.map { width: 100%; height: auto; display: block; max-width: 100% }
+.mapbox { position: relative; background: var(--panel); border: 1px solid var(--rule); border-radius: 4px; padding: 8px; min-width: 0 }
+.gem { stroke: var(--line); stroke-width: .5; cursor: pointer }
+.gem.hl, .dot.hl { stroke: var(--ink); stroke-width: 2 }
+.kreis { fill: none; stroke: var(--kreis); stroke-width: 1.1; stroke-opacity: .7; pointer-events: none }
+.klabel { font: 600 11px var(--f-head); letter-spacing: .1em; text-transform: uppercase; fill: var(--muted); pointer-events: none; paint-order: stroke; stroke: var(--panel); stroke-width: 3 }
+.tip { position: absolute; pointer-events: none; background: var(--ink); color: var(--bg); font: 13px/1.35 var(--f-body); padding: 8px 10px; border-radius: 3px; max-width: 260px; z-index: 5; box-shadow: 0 4px 16px rgba(0,0,0,.2) }
+.tip b { font: 600 14px var(--f-head) }
+.tip .n { font-family: var(--f-num); font-size: 12px }
+.notes { margin: 0; padding-left: 18px; font-size: 14px; color: var(--muted) }
+.notes li + li { margin-top: 6px }
+.notes b { color: var(--ink); font-weight: 600 }
+.axis text { font: 11px var(--f-num); fill: var(--muted) }
+.axis path, .axis line { stroke: var(--rule) }
+.axlabel { font: 500 11px var(--f-head); letter-spacing: .06em; text-transform: uppercase; fill: var(--muted) }
+.legend text { font: 11px var(--f-num); fill: var(--muted) }
+.small-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; margin-top: 24px }
+@media (max-width: 900px) { .small-grid { grid-template-columns: repeat(2, minmax(0, 1fr)) } }
+@media (max-width: 460px) { .small-grid { grid-template-columns: 1fr } }
+.sm h4 { font: 600 13px/1.2 var(--f-head); margin: 0 0 2px }
+.sm p { margin: 0 0 6px; font: 11px var(--f-num); color: var(--muted) }
+.foot { margin-top: 28px; padding-top: 12px; border-top: 1px solid var(--rule); font-size: 13px; color: var(--muted); max-width: 90ch }
+.foot a { color: inherit }
+.stat { display: flex; justify-content: space-between; gap: 12px; padding: 5px 0; border-bottom: 1px dashed var(--rule); font-size: 14px }
+.stat span:last-child { font-family: var(--f-num); font-variant-numeric: tabular-nums; white-space: nowrap }
+.swarm .row-label { font: 600 12px var(--f-head); letter-spacing: .04em; fill: var(--ink) }
+.swarm .row-sub { font: 11px var(--f-num); fill: var(--muted) }
+.swarm .valtag { font: 600 12px var(--f-num); fill: var(--ink); paint-order: stroke; stroke: var(--panel); stroke-width: 4 }
+.dot { stroke: var(--panel); stroke-width: .6; cursor: pointer }
+.dot.dim { opacity: .25 }
+.flow { fill: none; stroke: var(--accent); stroke-opacity: .5; stroke-linecap: round; pointer-events: stroke; cursor: pointer }
+.flow.hl { stroke-opacity: .95 }
+.clabel { font: 600 10px var(--f-head); fill: var(--ink); text-anchor: middle; pointer-events: none; paint-order: stroke; stroke: var(--panel); stroke-width: 3 }
+.chip { display: inline-flex; align-items: center; gap: 6px; font: 12px var(--f-body); color: var(--muted); margin-right: 12px }
+.chip i { width: 12px; height: 12px; border-radius: 2px; display: inline-block }
+.profile-card h2 { margin-bottom: 2px }
+.profile-card .meta { color: var(--muted); font-size: 13px; margin-bottom: 10px }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important } }
+</style>
+
+<div class="wrap">
+  <header class="top">
+    <div>
+      <div class="brand"><b>Stuttciv</b> · Region Stuttgart · 179 Gemeinden</div>
+      <h1>Drei andere Arten, die Region zu lesen</h1>
+    </div>
+    <nav class="tabs" aria-label="Ansichten">
+      <a href="#atlas" data-v="atlas"><span>A</span>Atlas</a>
+      <a href="#kartogramm" data-v="kartogramm"><span>B</span>Menschen statt Fläche</a>
+      <a href="#vergleich" data-v="vergleich"><span>C</span>Gemeinde im Vergleich</a>
+    </nav>
+  </header>
+
+  <!-- A: Bivariater Atlas -->
+  <section id="v-atlas" class="v" hidden>
+    <div class="view">
+      <div class="mapbox">
+        <div class="controls">
+          <label class="ctl" for="bx">Merkmal 1 (Türkis)<select id="bx"></select></label>
+          <label class="ctl" for="by">Merkmal 2 (Violett)<select id="by"></select></label>
+        </div>
+        <svg id="atlas-map" class="map" role="img" aria-label="Bivariate Karte der Gemeinden"></svg>
+        <div class="tip" hidden></div>
+      </div>
+      <div class="side">
+        <div>
+          <p class="kicker">Ansicht A · Thematischer Atlas</p>
+          <h2>Zwei Merkmale auf einer Karte, mit Streudiagramm daneben</h2>
+          <p class="lead">Echte Gemeindegrenzen statt Hexes. Jede Gemeinde fällt bei beiden Merkmalen in ein Drittel der Region, die neun Kombinationen haben je eine Farbe. Das Streudiagramm zeigt denselben Zusammenhang ohne die Verzerrung durch Flächengröße.</p>
+        </div>
+        <div class="card">
+          <svg id="atlas-scatter" class="map" role="img" aria-label="Streudiagramm der beiden Merkmale"></svg>
+        </div>
+        <div class="card">
+          <h3>Warum so</h3>
+          <ul class="notes">
+            <li><b>Klassen statt Verlauf.</b> Diskrete 3×3-Klassen werden in Studien besser gelesen als stufenlose Mischfarben.</li>
+            <li><b>Nur Quoten und Pro-Kopf-Werte.</b> Absolute Zahlen auf Flächen täuschen, weil große Gemeinden mehr Farbe bekommen.</li>
+            <li><b>Karte plus Diagramm.</b> Für Zusammenhänge ist ein Streudiagramm genauer, die Karte zeigt, wo sie liegen.</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+    <h3 style="margin-top:28px">Kleine Vielfache · gleiche Klassenlogik (Quintile), sechs Merkmale nebeneinander</h3>
+    <div id="small" class="small-grid"></div>
+  </section>
+
+  <!-- B: Dorling-Kartogramm -->
+  <section id="v-kartogramm" class="v" hidden>
+    <div class="view">
+      <div class="mapbox">
+        <div class="controls">
+          <div class="seg" role="group" aria-label="Darstellung">
+            <button type="button" id="mode-geo" aria-pressed="false">Geografisch</button>
+            <button type="button" id="mode-dor" aria-pressed="true">Kartogramm</button>
+          </div>
+          <label class="ctl" for="dsize">Kreisgröße<select id="dsize">
+            <option value="population">Einwohner</option><option value="emp_work">Arbeitsplätze</option></select></label>
+          <label class="ctl" for="dcolor">Farbe<select id="dcolor">
+            <option value="pendel">Pendlersaldo je 100 Einwohner</option>
+            <option value="profile">Wirtschaftsprofil</option>
+            <option value="gruene">Grüne BTW 2025</option>
+            <option value="afd">AfD BTW 2025</option>
+            <option value="growth">Bevölkerungswachstum</option></select></label>
+          <label class="ctl" for="dflow" style="flex-direction:row;align-items:center;gap:6px;text-transform:none;letter-spacing:0;font:14px var(--f-body);color:var(--ink)"><input type="checkbox" id="dflow" checked> Pendlerströme</label>
+        </div>
+        <svg id="dorling" class="map" role="img" aria-label="Kartogramm der Gemeinden nach Einwohnern"></svg>
+        <div class="tip" hidden></div>
+      </div>
+      <div class="side">
+        <div>
+          <p class="kicker">Ansicht B · Kartogramm</p>
+          <h2>Jede Gemeinde so groß, wie sie Menschen hat</h2>
+          <p class="lead">Auf der Flächenkarte dominieren Albdörfer mit viel Wald. Hier ist jede Gemeinde ein Kreis, dessen Fläche den Einwohnern oder Arbeitsplätzen entspricht. Die Kreise rücken nur so weit von ihrer echten Lage ab, dass sie sich nicht überlappen.</p>
+        </div>
+        <div class="card">
+          <h3>Legende</h3>
+          <div id="dleg"></div>
+          <p style="margin:10px 0 0;font-size:13px;color:var(--muted)">Linien: Pendlerströme ab 1.000 Erwerbstätigen zwischen zwei Gemeinden der Region (Pendleratlas 2024). Strichstärke nach Anzahl.</p>
+        </div>
+        <div class="card">
+          <h3>Größte Ströme</h3>
+          <div id="dtop"></div>
+        </div>
+        <div class="card">
+          <h3>Warum so</h3>
+          <ul class="notes">
+            <li><b>Fragen nach Menschen</b> („wie viele sind betroffen?“) beantwortet ein Kartogramm besser als eine Flächenkarte.</li>
+            <li><b>Umschalter auf die echte Lage</b>, weil Kartogramme die Orientierung kosten. Die Animation zeigt, wohin jede Gemeinde gewandert ist.</li>
+            <li><b>Wenige, gefilterte Ströme.</b> Flusskarten werden ab einigen Dutzend Linien unlesbar, deshalb nur die 114 Ströme über der Schwelle.</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- C: Linked Views -->
+  <section id="v-vergleich" class="v" hidden>
+    <div class="view">
+      <div class="card" style="padding:12px 8px 8px">
+        <div class="controls" style="padding:0 8px">
+          <label class="ctl" for="q">Gemeinde<input type="search" id="q" list="qlist" placeholder="z. B. Esslingen" autocomplete="off"></label>
+          <datalist id="qlist"></datalist>
+          <label class="ctl" for="cmode">Punkte färben nach<select id="cmode">
+            <option value="kreis">Landkreis</option><option value="profile">Wirtschaftsprofil</option></select></label>
+        </div>
+        <div style="position:relative">
+          <svg id="swarm" class="map swarm" role="img" aria-label="Verteilung aller Gemeinden je Kennzahl"></svg>
+          <div class="tip" hidden></div>
+        </div>
+      </div>
+      <div class="side">
+        <div>
+          <p class="kicker">Ansicht C · Verknüpfte Ansichten</p>
+          <h2>Wo steht meine Gemeinde?</h2>
+          <p class="lead">Jeder Punkt ist eine Gemeinde, jede Zeile eine Kennzahl. Wer eine Gemeinde wählt, sieht ihre Lage in allen Verteilungen zugleich, dazu Ort und Steckbrief.</p>
+        </div>
+        <div class="card profile-card" id="profile"></div>
+        <div class="card">
+          <h3>Warum so</h3>
+          <ul class="notes">
+            <li><b>Verteilung statt Durchschnitt.</b> Ein Bienenschwarm zeigt Ausreißer und Häufungen, die ein Mittelwert verdeckt.</li>
+            <li><b>Eine Auswahl, alle Ansichten.</b> Hervorhebung über alle Zeilen und die Lagekarte hinweg macht Muster sichtbar, die einzelne Diagramme nicht zeigen.</li>
+            <li><b>Rang statt Rohwert</b> im Steckbrief, weil „Platz 12 von 179“ ohne Einheitenwissen lesbar ist.</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <p class="foot">Mockups auf echten Daten aus der Stuttciv-Pipeline: Gemeindegrenzen BKG VG250, Bevölkerung und Finanzen Statistisches Landesamt und Regionaldatenbank, Beschäftigte BA und Statistisches Landesamt (Stand 30.06.2024), Zensus 2022, Marktstammdatenregister, Pendleratlas 2024, Bundestagswahl 2025. Gestaltungsgrundlagen: <a href="https://data.europa.eu/apps/data-visualisation-guide/choropleth-maps">EU Data Visualisation Guide</a>, <a href="https://www.datawrapper.de/blog/choroplethmaps">Datawrapper zu Choroplethen</a>, <a href="https://arxiv.org/abs/2005.00324v1">Studie zu bivariaten Karten</a>, <a href="https://arxiv.org/pdf/2407.20735">Responsive Thematic Map Design</a>, <a href="https://vis4sds.github.io/vis4sds/05-network.html">Geographic Networks</a>.</p>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.9.0/d3.min.js"></script>
+<script>
+const de = d3.formatLocale({ decimal: ",", thousands: ".", grouping: [3], currency: ["", " €"] });
+const f0 = de.format(",.0f"), f1 = de.format(",.1f"), pct = v => de.format(".1f")(v * 100) + " %";
+const sp = v => (v > 0 ? "+" : "") + de.format(".1f")(v * 100) + " %";
+const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+
+const META = {
+  population: { fmt: f0, unit: "", log: true }, density: { fmt: f0, unit: " EW/km²", log: true },
+  growth: { fmt: sp, div: true }, age_mean: { fmt: v => f1(v) + " J." }, foreign_share: { fmt: pct },
+  trade_tax_pc: { fmt: v => f0(v) + " €", log: true }, income_tax_pc: { fmt: v => f0(v) + " €" },
+  tax_power_pc: { fmt: v => f0(v) + " €", log: true }, share_prod: { fmt: pct }, share_serv: { fmt: pct },
+  rent_m2: { fmt: v => de.format(",.2f")(v) + " €" }, owner_share: { fmt: pct }, solar_w_pc: { fmt: v => f0(v) + " W" },
+  unemployed_pk: { fmt: f1 }, emp_work: { fmt: f0, log: true }, trade_tax_change: { fmt: sp },
+};
+const BIV = ["#e8e8e8", "#ace4e4", "#5ac8c8", "#dfb0d6", "#a5add3", "#5698b9", "#be64ac", "#8c62aa", "#3b4994"];
+const KCOL = { "08111": "#c0353a", "08115": "#e08a3c", "08116": "#4e9fd1", "08117": "#5aa05a", "08118": "#9a6bd1", "08119": "#c9a227" };
+const PCOL = { "Werkbank": "#d9822b", "Handel & Logistik": "#3c8dbc", "Dienstleistung": "#9b59b6", "Gemischt": "#8a9a9a" };
+
+let D, G, byId;
+fetch("data/atlas.json").then(r => r.json()).then(d => {
+  D = d; G = d.gemeinden; byId = new Map(G.map(g => [g.id, g]));
+  G.forEach(g => g.pendel = g.commute_balance / g.population * 100);
+  route();
+  addEventListener("hashchange", route);
+});
+
+const built = {};
+function route() {
+  const v = ["atlas", "kartogramm", "vergleich"].includes(location.hash.slice(1)) ? location.hash.slice(1) : "atlas";
+  document.querySelectorAll(".v").forEach(s => s.hidden = s.id !== "v-" + v);
+  document.querySelectorAll("nav.tabs a").forEach(a => a.dataset.v === v ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current"));
+  if (!built[v]) { built[v] = true; ({ atlas: buildAtlas, kartogramm: buildDorling, vergleich: buildSwarm })[v](); }
+}
+
+function tipper(box) {
+  const t = box.querySelector(".tip");
+  return {
+    show(ev, html) {
+      t.innerHTML = html; t.hidden = false;
+      const r = box.getBoundingClientRect(), w = t.offsetWidth;
+      let x = ev.clientX - r.left + 14; if (x + w > r.width) x = ev.clientX - r.left - w - 14;
+      t.style.left = Math.max(4, x) + "px"; t.style.top = (ev.clientY - r.top + 14) + "px";
+    }, hide() { t.hidden = true }
+  };
+}
+const kreisName = a => D.kreise.find(k => k.ags === a).name;
+
+/* ---------- A: Atlas ---------- */
+function buildAtlas() {
+  const opts = ["share_prod", "trade_tax_pc", "income_tax_pc", "tax_power_pc", "growth", "rent_m2", "age_mean", "foreign_share", "owner_share", "solar_w_pc", "unemployed_pk", "share_serv", "density"];
+  for (const [id, def] of [["bx", "share_prod"], ["by", "trade_tax_pc"]]) {
+    const s = document.getElementById(id);
+    s.innerHTML = opts.map(k => `<option value="${k}" ${k === def ? "selected" : ""}>${D.keys[k]}</option>`).join("");
+    s.onchange = drawBiv;
+  }
+  const svg = d3.select("#atlas-map").attr("viewBox", `0 0 ${D.width} ${D.height}`);
+  const gG = svg.append("g"), gK = svg.append("g"), gL = svg.append("g").attr("class", "legend");
+  const box = svg.node().parentNode, tip = tipper(box);
+  const paths = gG.selectAll("path").data(G).join("path").attr("class", "gem").attr("d", g => g.d);
+  gK.selectAll("path").data(D.kreise).join("path").attr("class", "kreis").attr("d", k => k.d);
+  const sc = d3.select("#atlas-scatter").attr("viewBox", "0 0 420 340");
+  let hl = null;
+  function setHl(id) {
+    hl = id; paths.classed("hl", g => g.id === id); if (id) paths.filter(g => g.id === id).raise();
+    sc.selectAll("circle.dot").classed("hl", g => g.id === id).classed("dim", g => id && g.id !== id);
+  }
+  function drawBiv() {
+    const kx = bx.value, ky = by.value;
+    const val = G.filter(g => g[kx] != null && g[ky] != null);
+    const qx = d3.scaleQuantile(val.map(g => g[kx]), [0, 1, 2]), qy = d3.scaleQuantile(val.map(g => g[ky]), [0, 1, 2]);
+    const col = g => g[kx] == null || g[ky] == null ? css("--land") : BIV[qy(g[ky]) * 3 + qx(g[kx])];
+    paths.attr("fill", col).on("mousemove", (ev, g) => {
+      setHl(g.id);
+      tip.show(ev, `<b>${g.name}</b><br>${D.keys[kx]}: <span class="n">${g[kx] == null ? "geheim" : META[kx].fmt(g[kx])}</span><br>${D.keys[ky]}: <span class="n">${g[ky] == null ? "geheim" : META[ky].fmt(g[ky])}</span>`);
+    }).on("mouseleave", () => { setHl(null); tip.hide() });
+    // Legende 3×3
+    gL.selectAll("*").remove();
+    const L = gL.attr("transform", `translate(${D.width - 150},${D.height - 150})`), s = 26;
+    for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++)
+      L.append("rect").attr("x", i * s).attr("y", (2 - j) * s).attr("width", s - 1).attr("height", s - 1).attr("fill", BIV[j * 3 + i]);
+    L.append("text").attr("x", 0).attr("y", 3 * s + 14).text(short(kx) + " →");
+    L.append("text").attr("transform", `translate(-6,${3 * s}) rotate(-90)`).text(short(ky) + " →");
+    // Streudiagramm
+    sc.selectAll("*").remove();
+    const m = { l: 52, r: 12, t: 12, b: 40 }, W = 420, H = 340;
+    const sx = (META[kx].log ? d3.scaleLog() : d3.scaleLinear()).domain(d3.extent(val, g => g[kx])).nice().range([m.l, W - m.r]);
+    const sy = (META[ky].log ? d3.scaleLog() : d3.scaleLinear()).domain(d3.extent(val, g => g[ky])).nice().range([H - m.b, m.t]);
+    const sr = d3.scaleSqrt().domain([0, 612663]).range([1.5, 16]);
+    sc.append("g").attr("class", "axis").attr("transform", `translate(0,${H - m.b})`).call(d3.axisBottom(sx).tickValues(tv(sx, kx)).tickFormat(tf(kx)));
+    sc.append("g").attr("class", "axis").attr("transform", `translate(${m.l},0)`).call(d3.axisLeft(sy).tickValues(tv(sy, ky)).tickFormat(tf(ky)));
+    // Drittel-Grenzen
+    qx.quantiles().forEach(q => sc.append("line").attr("x1", sx(q)).attr("x2", sx(q)).attr("y1", m.t).attr("y2", H - m.b).attr("stroke", css("--rule")).attr("stroke-dasharray", "3 3"));
+    qy.quantiles().forEach(q => sc.append("line").attr("y1", sy(q)).attr("y2", sy(q)).attr("x1", m.l).attr("x2", W - m.r).attr("stroke", css("--rule")).attr("stroke-dasharray", "3 3"));
+    sc.append("text").attr("class", "axlabel").attr("x", W - m.r).attr("y", H - 6).attr("text-anchor", "end").text(D.keys[kx]);
+    sc.append("text").attr("class", "axlabel").attr("x", m.l + 4).attr("y", m.t + 10).text(D.keys[ky]);
+    sc.append("g").selectAll("circle").data(val.sort((a, b) => b.population - a.population)).join("circle").attr("class", "dot")
+      .attr("cx", g => sx(g[kx])).attr("cy", g => sy(g[ky])).attr("r", g => sr(g.population)).attr("fill", col)
+      .on("mousemove", (ev, g) => { setHl(g.id); tip.show(ev, `<b>${g.name}</b> · ${f0(g.population)} EW`) }).on("mouseleave", () => { setHl(null); tip.hide() });
+  }
+  drawBiv();
+  // Kleine Vielfache
+  const SM = ["density", "growth", "rent_m2", "age_mean", "solar_w_pc", "unemployed_pk"];
+  const wrap = d3.select("#small");
+  SM.forEach(k => {
+    const v = G.map(g => g[k]).filter(x => x != null);
+    const q = d3.scaleQuantile(v, d3.schemePuBu[5]);
+    const qs = q.quantiles();
+    const card = wrap.append("div").attr("class", "card sm");
+    card.append("h4").text(D.keys[k]);
+    card.append("p").html(`Quintile: ${[d3.min(v), ...qs].map(x => META[k].fmt(x)).join(" · ")} bis ${META[k].fmt(d3.max(v))}`);
+    const s = card.append("svg").attr("class", "map").attr("viewBox", `0 0 ${D.width} ${D.height}`);
+    s.append("g").selectAll("path").data(G).join("path").attr("d", g => g.d).attr("fill", g => g[k] == null ? css("--land") : q(g[k])).attr("stroke", css("--line")).attr("stroke-width", .4);
+    s.append("g").selectAll("path").data(D.kreise).join("path").attr("class", "kreis").attr("d", d => d.d);
+    const lg = s.append("g").attr("transform", `translate(${D.width - 260},${D.height - 30})`);
+    d3.schemePuBu[5].forEach((c, i) => lg.append("rect").attr("x", i * 50).attr("width", 49).attr("height", 18).attr("fill", c));
+  });
+}
+const short = k => ({ share_prod: "Industrie", trade_tax_pc: "Gewerbest.", income_tax_pc: "Eink.-St.", tax_power_pc: "Steuerkraft", growth: "Wachstum", rent_m2: "Miete", age_mean: "Alter", foreign_share: "Ausländer", owner_share: "Eigentum", solar_w_pc: "Solar", unemployed_pk: "Arbeitslose", share_serv: "Dienstl.", density: "Dichte" })[k] || k;
+const tv = (s, k) => { if (!META[k].log) return s.ticks(5); const [a, b] = s.domain(); return [10, 30, 100, 300, 1000, 3000, 10000, 30000, 100000, 300000].filter(v => v >= a && v <= b) };
+const tf = k => META[k].fmt === pct || META[k].fmt === sp ? (v => de.format(".0f")(v * 100) + " %") : (v => de.format("~s")(v).replace("k", " Tsd."));
+
+/* ---------- B: Dorling ---------- */
+function buildDorling() {
+  const svg = d3.select("#dorling").attr("viewBox", `0 0 ${D.width} ${D.height}`);
+  const box = svg.node().parentNode, tip = tipper(box);
+  const gK = svg.append("g"), gF = svg.append("g"), gC = svg.append("g"), gT = svg.append("g");
+  gK.selectAll("path").data(D.kreise).join("path").attr("class", "kreis").attr("d", k => k.d).style("stroke-opacity", .25);
+  const nodes = G.map(g => ({ g, x: g.cx, y: g.cy }));
+  const nb = new Map(nodes.map(n => [n.g.id, n]));
+  let mode = "dor";
+  const circles = gC.selectAll("circle").data(nodes).join("circle").attr("class", "dot").attr("cx", n => n.g.cx).attr("cy", n => n.g.cy);
+  const labels = gT.selectAll("text").data(nodes).join("text").attr("class", "clabel");
+  const flows = gF.selectAll("path").data(D.routes).join("path").attr("class", "flow");
+  const fw = d3.scaleSqrt().domain([1000, 13219]).range([.8, 7]);
+  flows.attr("stroke-width", r => fw(r.n))
+    .on("mousemove", (ev, r) => { d3.select(ev.currentTarget).classed("hl", true); tip.show(ev, `<b>${byId.get(r.from).name} → ${byId.get(r.to).name}</b><br><span class="n">${f0(r.n)}</span> Erwerbstätige`) })
+    .on("mouseleave", ev => { d3.select(ev.currentTarget).classed("hl", false); tip.hide() });
+
+  function layout() {
+    const k = dsize.value, max = d3.max(G, g => g[k]);
+    const r = d3.scaleSqrt().domain([0, max]).range([0, k === "population" ? 62 : 70]);
+    nodes.forEach(n => { n.r = Math.max(2, r(n.g[k])); n.x = n.g.cx; n.y = n.g.cy; });
+    const sim = d3.forceSimulation(nodes).force("x", d3.forceX(n => n.g.cx).strength(.12)).force("y", d3.forceY(n => n.g.cy).strength(.12))
+      .force("c", d3.forceCollide(n => n.r + .8).iterations(3)).stop();
+    for (let i = 0; i < 260; i++) sim.tick();
+    nodes.forEach(n => { n.dx = n.x; n.dy = n.y; });
+    place(true);
+  }
+  function place(anim) {
+    const geo = mode === "geo";
+    const t = anim && !matchMedia("(prefers-reduced-motion: reduce)").matches ? d3.transition().duration(900) : null;
+    const sel = t ? circles.transition(t) : circles;
+    sel.attr("cx", n => geo ? n.g.cx : n.dx).attr("cy", n => geo ? n.g.cy : n.dy).attr("r", n => geo ? Math.max(1.5, n.r * .45) : n.r);
+    gK.selectAll("path").style("stroke-opacity", geo ? .7 : .25);
+    const pos = n => geo ? [n.g.cx, n.g.cy] : [n.dx, n.dy];
+    const fsel = t ? flows.transition(t) : flows;
+    fsel.attr("d", r => { const [x1, y1] = pos(nb.get(r.from)), [x2, y2] = pos(nb.get(r.to)); const mx = (x1 + x2) / 2 - (y2 - y1) * .2, my = (y1 + y2) / 2 + (x2 - x1) * .2; return `M${x1},${y1}Q${mx},${my} ${x2},${y2}` });
+    labels.text(n => !geo && n.r > 15 ? n.g.name.replace(/ am Neckar| an der Fils| an der Enz| im Remstal| am Kocher/, "") : "")
+      .style("font-size", n => Math.min(14, n.r / 3.2) + "px");
+    (t ? labels.transition(t) : labels).attr("x", n => pos(n)[0]).attr("y", n => pos(n)[1] + 3);
+  }
+  function color() {
+    const k = dcolor.value, leg = document.getElementById("dleg");
+    let fn;
+    if (k === "profile") {
+      fn = g => PCOL[g.profile] || css("--land");
+      leg.innerHTML = Object.entries(PCOL).map(([n, c]) => `<span class="chip"><i style="background:${c}"></i>${n}</span>`).join("") + `<span class="chip"><i style="background:${css("--land")}"></i>geheimgehalten</span>`;
+    } else {
+      const v = G.map(g => g[k]);
+      let sc, labs;
+      if (k === "pendel" || k === "growth") {
+        const m = k === "pendel" ? 60 : .06;
+        sc = d3.scaleDiverging([-m, 0, m], t => d3.interpolatePuOr(1 - t)).clamp(true);
+        labs = k === "pendel" ? ["−60 Auspendler", "0", "+60 Einpendler"] : ["−6 %", "0", "+6 %"];
+      } else {
+        sc = d3.scaleSequential([d3.min(v), d3.max(v)], k === "gruene" ? d3.interpolateGreens : d3.interpolateBlues);
+        labs = [pct(d3.min(v)), "", pct(d3.max(v))];
+      }
+      fn = g => sc(g[k]);
+      const stops = d3.range(0, 1.01, .1).map(t => sc(sc.domain().length === 3 ? (t < .5 ? sc.domain()[0] * (1 - 2 * t) : sc.domain()[2] * (2 * t - 1)) : sc.domain()[0] + t * (sc.domain()[1] - sc.domain()[0])));
+      leg.innerHTML = `<div style="height:12px;border-radius:2px;background:linear-gradient(90deg,${stops.join(",")})"></div><div style="display:flex;justify-content:space-between;font:11px var(--f-num);color:var(--muted);margin-top:4px">${labs.map(l => `<span>${l}</span>`).join("")}</div>`;
+    }
+    circles.attr("fill", n => fn(n.g));
+    circles.on("mousemove", (ev, n) => {
+      const g = n.g, val = k === "profile" ? (g.profile || "geheimgehalten") : k === "pendel" ? (g.pendel > 0 ? "+" : "") + f1(g.pendel) + " je 100 EW" : k === "growth" ? sp(g.growth) : pct(g[k]);
+      tip.show(ev, `<b>${g.name}</b><br><span class="n">${f0(g.population)}</span> EW · <span class="n">${f0(g.emp_work)}</span> Arbeitsplätze<br>${dcolor.selectedOptions[0].text}: <span class="n">${val}</span>`);
+    }).on("mouseleave", () => tip.hide());
+  }
+  document.getElementById("dtop").innerHTML = D.routes.slice(0, 6).map(r => `<div class="stat"><span>${byId.get(r.from).name} → ${byId.get(r.to).name}</span><span>${f0(r.n)}</span></div>`).join("");
+  dsize.onchange = layout; dcolor.onchange = color;
+  dflow.onchange = () => gF.attr("display", dflow.checked ? null : "none");
+  const setMode = m => { mode = m; document.getElementById("mode-geo").setAttribute("aria-pressed", m === "geo"); document.getElementById("mode-dor").setAttribute("aria-pressed", m === "dor"); place(true) };
+  document.getElementById("mode-geo").onclick = () => setMode("geo");
+  document.getElementById("mode-dor").onclick = () => setMode("dor");
+  color(); layout();
+}
+
+/* ---------- C: Beeswarm ---------- */
+function buildSwarm() {
+  const ROWS = ["population", "growth", "age_mean", "trade_tax_pc", "income_tax_pc", "share_prod", "rent_m2", "owner_share", "solar_w_pc", "unemployed_pk"];
+  const W = 760, rowH = 62, top = 8, L = 150, R = 20, H = top + ROWS.length * rowH + 10;
+  const svg = d3.select("#swarm").attr("viewBox", `0 0 ${W} ${H}`);
+  const box = svg.node().parentNode, tip = tipper(box);
+  let sel = "08116019";
+  document.getElementById("qlist").innerHTML = G.map(g => `<option value="${g.name}">`).join("");
+  const rows = ROWS.map((k, i) => {
+    const v = G.filter(g => g[k] != null);
+    const x = (META[k].log ? d3.scaleLog() : d3.scaleLinear()).domain(d3.extent(v, g => g[k])).range([L, W - R]);
+    const cy = top + i * rowH + rowH / 2;
+    const nodes = v.map(g => ({ g, x: x(g[k]), y: cy, tx: x(g[k]) }));
+    const sim = d3.forceSimulation(nodes).force("x", d3.forceX(n => n.tx).strength(1)).force("y", d3.forceY(cy).strength(.06)).force("c", d3.forceCollide(3.1)).stop();
+    for (let t = 0; t < 160; t++) sim.tick();
+    nodes.forEach(n => n.y = Math.max(cy - rowH / 2 + 4, Math.min(cy + rowH / 2 - 4, n.y)));
+    const sorted = [...v].sort((a, b) => b[k] - a[k]);
+    return { k, x, cy, nodes, rank: new Map(sorted.map((g, j) => [g.id, j + 1])), n: v.length, med: d3.median(v, g => g[k]) };
+  });
+  const gRows = svg.selectAll("g.row").data(rows).join("g").attr("class", "row");
+  gRows.append("line").attr("x1", L).attr("x2", W - R).attr("y1", r => r.cy).attr("y2", r => r.cy).attr("stroke", css("--rule"));
+  gRows.append("line").attr("x1", r => r.x(r.med)).attr("x2", r => r.x(r.med)).attr("y1", r => r.cy - rowH / 2 + 6).attr("y2", r => r.cy + rowH / 2 - 6).attr("stroke", css("--muted")).attr("stroke-dasharray", "2 3");
+  gRows.append("text").attr("class", "row-label").attr("x", 8).attr("y", r => r.cy - 4).text(r => D.keys[r.k].replace(" je Einwohner", " je EW"));
+  gRows.append("text").attr("class", "row-sub").attr("x", 8).attr("y", r => r.cy + 12).text(r => `Median ${META[r.k].fmt(r.med)}`);
+  const dots = gRows.selectAll("circle").data(r => r.nodes.map(n => ({ ...n, row: r }))).join("circle").attr("class", "dot")
+    .attr("cx", n => n.x).attr("cy", n => n.y).attr("r", 2.7);
+  const tags = gRows.append("text").attr("class", "valtag");
+  const ring = gRows.append("circle").attr("r", 6.5).attr("fill", "none").attr("stroke", css("--accent")).attr("stroke-width", 2.2);
+  dots.on("mousemove", (ev, n) => tip.show(ev, `<b>${n.g.name}</b><br>${D.keys[n.row.k]}: <span class="n">${META[n.row.k].fmt(n.g[n.row.k])}</span><br>Rang ${n.row.rank.get(n.g.id)} von ${n.row.n}`))
+    .on("mouseleave", () => tip.hide()).on("click", (ev, n) => select(n.g.id));
+
+  function recolor() {
+    const by = cmode.value;
+    dots.attr("fill", n => by === "kreis" ? KCOL[n.g.kreis] : (PCOL[n.g.profile] || css("--land")));
+  }
+  function select(id) {
+    sel = id; const g = byId.get(id);
+    q.value = g.name;
+    dots.classed("dim", n => n.g.id !== id && n.g.kreis !== g.kreis && false);
+    ring.each(function (r) {
+      const n = r.nodes.find(n => n.g.id === id);
+      d3.select(this).attr("display", n ? null : "none").attr("cx", n ? n.x : 0).attr("cy", n ? n.y : 0);
+    });
+    tags.each(function (r) {
+      const n = r.nodes.find(n => n.g.id === id), t = d3.select(this);
+      if (!n) { t.text("geheim").attr("x", W - R).attr("y", r.cy - rowH / 2 + 14).attr("text-anchor", "end"); return }
+      const right = n.x > W - 150;
+      t.text(`${META[r.k].fmt(g[r.k])} · ${r.rank.get(id)}.`).attr("x", n.x + (right ? -10 : 10)).attr("y", r.cy - rowH / 2 + 14).attr("text-anchor", right ? "end" : "start");
+    });
+    profile(g);
+  }
+  function profile(g) {
+    const el = document.getElementById("profile");
+    const ys = D.tts_years, vs = g.tts || [];
+    const sx = d3.scaleLinear([0, ys.length - 1], [4, 196]), sy = d3.scaleLinear([0, d3.max(vs) || 1], [56, 4]);
+    const line = d3.line((v, i) => sx(i), v => sy(v))(vs);
+    const area = d3.area((v, i) => sx(i), 56, v => sy(v))(vs);
+    el.innerHTML = `<h2>${g.name}</h2><div class="meta">${kreisName(g.kreis)} · ${g.profile || "Profil geheimgehalten"}</div>
+      <div style="display:grid;grid-template-columns:minmax(0,1fr) 150px;gap:16px;align-items:start">
+        <div>${[["Einwohner", f0(g.population)], ["Arbeitsplätze", f0(g.emp_work)], ["Pendlersaldo", (g.commute_balance > 0 ? "+" : "") + f0(g.commute_balance)], ["Gewerbesteuer 2024", f1(vs[vs.length - 1] / 1e6) + " Mio. €"]].map(([a, b]) => `<div class="stat"><span>${a}</span><span>${b}</span></div>`).join("")}
+          <div style="margin-top:12px;font:500 11px var(--f-head);letter-spacing:.08em;text-transform:uppercase;color:var(--muted)">Gewerbesteuer ${ys[0]}–${ys[ys.length - 1]}</div>
+          <svg viewBox="0 0 200 60" style="width:100%;max-width:280px;height:auto;display:block"><path d="${area}" fill="${css("--accent")}" fill-opacity=".15"/><path d="${line}" fill="none" stroke="${css("--accent")}" stroke-width="1.8"/><circle cx="${sx(vs.length - 1)}" cy="${sy(vs[vs.length - 1])}" r="3" fill="${css("--accent")}"/></svg>
+        </div>
+        <svg id="loc" viewBox="0 0 ${D.width} ${D.height}" style="width:100%;height:auto" aria-label="Lage in der Region"></svg>
+      </div>`;
+    const loc = d3.select("#loc");
+    loc.append("g").selectAll("path").data(G).join("path").attr("d", d => d.d).attr("fill", d => d.id === g.id ? css("--accent") : d.kreis === g.kreis ? css("--rule") : css("--land")).attr("stroke", css("--line")).attr("stroke-width", 1);
+    loc.append("g").selectAll("path").data(D.kreise).join("path").attr("class", "kreis").attr("d", d => d.d).style("stroke-width", 3);
+  }
+  q.addEventListener("change", () => { const g = G.find(g => g.name.toLowerCase() === q.value.trim().toLowerCase()); if (g) select(g.id) });
+  cmode.onchange = recolor;
+  recolor(); select(sel);
+}
+</script>

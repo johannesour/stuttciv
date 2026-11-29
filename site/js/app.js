@@ -31,6 +31,7 @@ export class App {
     this.wireSearch();
     addEventListener("hashchange", () => this.fromHash());
     addEventListener("keydown", e => {
+      if (document.body.dataset.look === "scifi") return;
       if (e.key === "Escape") { if (!document.getElementById("modal").hidden) modals.close(); else this.closePanel(); }
       if (e.key === "/" && document.activeElement.tagName !== "INPUT") { e.preventDefault(); document.getElementById("search-input").focus(); }
     });

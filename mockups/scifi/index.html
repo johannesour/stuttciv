@@ -1,0 +1,568 @@
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Sektor 0711</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: Holo-Leitstand. Vollbild-Karte als Projektionstisch, HUD-Leisten oben und unten, Scan-Modi links, Kolonie-Dossier rechts */
+:root {
+  color-scheme: dark;
+  --void: #04070c; --glass: rgba(8, 18, 28, .78); --edge: rgba(62, 240, 255, .28);
+  --cyan: #3ef0ff; --cyan-dim: #1d7f8c; --amber: #ffb020; --alert: #ff3b4a; --text: #d8f6fa; --mute: #6f97a0;
+  --f-head: "Chakra Petch", "Eurostile", "Arial Narrow", system-ui, sans-serif;
+  --f-mono: "JetBrains Mono", ui-monospace, Menlo, monospace;
+}
+* { box-sizing: border-box }
+html, body { height: 100%; margin: 0; overflow: hidden }
+body { background: var(--void); color: var(--text); font: 13px/1.45 var(--f-mono) }
+#map { position: fixed; inset: 0; width: 100%; height: 100%; display: block; cursor: crosshair; touch-action: none }
+.fx { position: fixed; inset: 0; pointer-events: none; z-index: 2;
+  background: repeating-linear-gradient(0deg, rgba(255,255,255,.025) 0 1px, transparent 1px 3px),
+              radial-gradient(ellipse at 50% 55%, transparent 55%, rgba(0,0,0,.65) 100%) }
+.hud { position: fixed; z-index: 3; background: var(--glass); border: 1px solid var(--edge); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px) }
+.cut { clip-path: polygon(0 0, calc(100% - 14px) 0, 100% 14px, 100% 100%, 14px 100%, 0 calc(100% - 14px)) }
+.lbl { font: 500 10px/1 var(--f-head); letter-spacing: .22em; text-transform: uppercase; color: var(--mute) }
+
+/* Kopfleiste */
+#top { top: env(safe-area-inset-top, 0px); left: 0; right: 0; border-width: 0 0 1px; display: flex; align-items: stretch; gap: 0; overflow-x: auto;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)) }
+#top .id { display: flex; flex-direction: column; justify-content: center; padding: 8px 22px 8px 0; border-right: 1px solid var(--edge); white-space: nowrap }
+#top .id b { font: 700 18px/1 var(--f-head); letter-spacing: .12em; color: var(--cyan); text-shadow: 0 0 12px rgba(62,240,255,.6) }
+#top .id span { font: 500 10px/1.6 var(--f-head); letter-spacing: .3em; color: var(--mute) }
+.res { display: flex; flex-direction: column; justify-content: center; padding: 8px 14px; border-right: 1px solid rgba(62,240,255,.12); white-space: nowrap }
+.res .v { font: 500 16px/1.2 var(--f-mono); color: var(--text); font-variant-numeric: tabular-nums }
+.res .v small { font-size: 11px; color: var(--mute) }
+.res.amber .v { color: var(--amber); text-shadow: 0 0 10px rgba(255,176,32,.45) }
+#clock { margin-left: auto; border-right: 0; text-align: right }
+
+/* Scan-Modi */
+#scan { left: max(16px, env(safe-area-inset-left, 0px)); top: calc(env(safe-area-inset-top, 0px) + 74px); width: 236px; padding: 12px 0 10px }
+#scan h2 { margin: 0 14px 8px; font: 600 11px/1 var(--f-head); letter-spacing: .28em; color: var(--cyan); text-transform: uppercase }
+#scan button { all: unset; box-sizing: border-box; display: grid; grid-template-columns: 38px 1fr 14px; align-items: center; width: 100%; padding: 6px 14px; cursor: pointer; color: var(--mute); font: 500 13px/1.2 var(--f-head); letter-spacing: .04em }
+#scan button kbd { font: 500 10px var(--f-mono); color: var(--cyan-dim) }
+#scan button .k { font: 600 11px var(--f-mono); color: var(--cyan-dim) }
+#scan button:hover { color: var(--text); background: rgba(62,240,255,.06) }
+#scan button[aria-pressed="true"] { color: var(--void); background: var(--cyan); }
+#scan button[aria-pressed="true"] .k, #scan button[aria-pressed="true"] kbd { color: var(--void) }
+#scan button:focus-visible { outline: 1px solid var(--amber); outline-offset: -1px }
+#legend { margin: 10px 14px 0; padding-top: 10px; border-top: 1px solid rgba(62,240,255,.15) }
+#legend .bar { height: 8px; margin: 6px 0 4px }
+#legend .ends { display: flex; justify-content: space-between; color: var(--mute); font-size: 11px }
+#legend p { margin: 8px 0 0; color: var(--mute); font-size: 11px; line-height: 1.45 }
+.toggles { margin: 10px 14px 0; display: flex; flex-direction: column; gap: 6px }
+.toggles label { display: flex; gap: 8px; align-items: center; color: var(--text); font: 500 12px var(--f-head); letter-spacing: .06em; cursor: pointer }
+.toggles input { accent-color: #3ef0ff }
+
+/* Dossier */
+#dossier { right: max(16px, env(safe-area-inset-right, 0px)); top: calc(env(safe-area-inset-top, 0px) + 74px); width: 320px; max-height: calc(100% - 150px); overflow-y: auto; padding: 14px 16px 16px }
+#dossier .class { font: 600 10px/1 var(--f-head); letter-spacing: .3em; color: var(--amber) }
+#dossier h1 { margin: 6px 0 2px; font: 700 26px/1.05 var(--f-head); letter-spacing: .04em; text-transform: uppercase; color: var(--text); text-wrap: balance }
+#dossier .sub { color: var(--mute); font-size: 11px; letter-spacing: .08em }
+#dossier .big { display: grid; grid-template-columns: 1fr 1fr; gap: 1px; margin: 14px 0; background: rgba(62,240,255,.15); border: 1px solid rgba(62,240,255,.15) }
+#dossier .big div { background: var(--void); padding: 8px 10px }
+#dossier .big b { display: block; font: 500 17px/1.2 var(--f-mono); color: var(--cyan); font-variant-numeric: tabular-nums }
+#dossier h3 { margin: 16px 0 8px; font: 600 10px/1 var(--f-head); letter-spacing: .28em; text-transform: uppercase; color: var(--mute); display: flex; gap: 8px; align-items: center }
+#dossier h3::after { content: ""; flex: 1; height: 1px; background: rgba(62,240,255,.18) }
+.gauge { display: grid; grid-template-columns: 1fr auto; gap: 2px 10px; margin-bottom: 8px; font-size: 12px }
+.gauge .t { color: var(--text); font-family: var(--f-head); letter-spacing: .03em }
+.gauge .n { color: var(--cyan); text-align: right; font-variant-numeric: tabular-nums }
+.gauge .track { grid-column: 1 / -1; height: 5px; background: repeating-linear-gradient(90deg, rgba(62,240,255,.18) 0 3px, transparent 3px 5px); position: relative }
+.gauge .track i { position: absolute; inset: 0 auto 0 0; background: var(--cyan); box-shadow: 0 0 8px rgba(62,240,255,.7) }
+.gauge .rk { grid-column: 1 / -1; color: var(--mute); font-size: 10px; letter-spacing: .06em }
+.cmd { display: flex; justify-content: space-between; gap: 10px; padding: 6px 0; border-bottom: 1px dashed rgba(62,240,255,.15); font-size: 12px }
+.cmd span:first-child { color: var(--mute) }
+.cmd span:last-child { text-align: right }
+
+/* Statuszeile */
+#status { left: 0; right: 0; bottom: 0; border-width: 1px 0 0; display: flex; align-items: center; gap: 18px; height: calc(34px + env(safe-area-inset-bottom, 0px)); padding-bottom: env(safe-area-inset-bottom, 0px);
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); font-size: 11px; color: var(--mute) }
+#probe { white-space: nowrap; color: var(--cyan); min-width: 0; overflow: hidden; text-overflow: ellipsis; flex: 0 1 auto }
+.ticker { flex: 1; overflow: hidden; white-space: nowrap; mask-image: linear-gradient(90deg, transparent, #000 6%, #000 94%, transparent) }
+.ticker span { display: inline-block; padding-left: 100%; animation: tick 120s linear infinite; color: var(--text) }
+.ticker em { color: var(--amber); font-style: normal }
+@keyframes tick { to { transform: translateX(-100%) } }
+.boot { position: fixed; inset: 0; z-index: 9; display: grid; place-items: center; background: var(--void); font: 500 12px var(--f-mono); color: var(--cyan); letter-spacing: .2em; transition: opacity .6s }
+@media (prefers-reduced-motion: reduce) { .ticker span { animation: none; padding-left: 0 } }
+@media (max-width: 860px) {
+  #scan { top: auto; bottom: calc(44px + env(safe-area-inset-bottom, 0px)); width: auto; right: max(16px, env(safe-area-inset-right, 0px)); padding: 8px 0 }
+  #scan h2, #legend p, .toggles { display: none }
+  #scan .modes { display: flex; overflow-x: auto }
+  #scan button { grid-template-columns: auto; width: auto; padding: 6px 10px; white-space: nowrap }
+  #scan button .nm, #scan button kbd { display: none }
+  #dossier { left: max(16px, env(safe-area-inset-left, 0px)); width: auto; max-height: 30%; top: calc(env(safe-area-inset-top, 0px) + 66px) }
+  .ticker { display: none }
+}
+</style>
+
+<canvas id="map" aria-label="Holografische Karte der Region Stuttgart, 179 Gemeinden als Hex-Gelände"></canvas>
+<div class="fx"></div>
+
+<header id="top" class="hud">
+  <div class="id"><b>SEKTOR 0711</b><span>REGION STUTTGART · 6 SEKTOREN</span></div>
+  <div class="res"><span class="lbl">Population</span><span class="v" id="r-pop">–</span></div>
+  <div class="res amber"><span class="lbl">Credits · Gewerbesteuer</span><span class="v" id="r-crd">–</span></div>
+  <div class="res"><span class="lbl">Energie · Solar</span><span class="v" id="r-nrg">–</span></div>
+  <div class="res"><span class="lbl">Fabrikation · Industriejobs</span><span class="v" id="r-ind">–</span></div>
+  <div class="res"><span class="lbl">Forschung · Studierende</span><span class="v" id="r-sci">–</span></div>
+  <div class="res"><span class="lbl">Output · BIP</span><span class="v" id="r-gdp">–</span></div>
+  <div class="res" id="clock"><span class="lbl">Sternzeit</span><span class="v" id="r-time">–</span></div>
+</header>
+
+<aside id="scan" class="hud cut" aria-label="Scan-Modi">
+  <h2>Scan-Modus</h2>
+  <div class="modes" id="modes"></div>
+  <div id="legend"></div>
+  <div class="toggles">
+    <label for="t-flow"><input type="checkbox" id="t-flow" checked> Transitströme</label>
+    <label for="t-lbl"><input type="checkbox" id="t-lbl" checked> Kolonie-Kennungen</label>
+  </div>
+</aside>
+
+<aside id="dossier" class="hud cut" aria-live="polite"></aside>
+
+<footer id="status" class="hud">
+  <span id="probe">SONDE · bereit</span>
+  <div class="ticker"><span id="ticker"></span></div>
+</footer>
+<div class="boot" id="boot">INITIALISIERE PROJEKTION …</div>
+
+<script>
+"use strict";
+const nf = (d = 0) => new Intl.NumberFormat("de-DE", { maximumFractionDigits: d, minimumFractionDigits: d });
+const N0 = nf(0).format, N1 = nf(1).format, N2 = nf(2).format;
+const T = 0.58;                 // Neigung der Projektion (y-Stauchung)
+const SQ3 = Math.sqrt(3);
+const MODES = [
+  { id: "topo", code: "TOP", name: "Geländerelief" },
+  { id: "density", code: "POP", name: "Bevölkerungsdichte" },
+  { id: "taxpower", code: "CRD", name: "Steuerkraft je EW" },
+  { id: "solarpower", code: "NRG", name: "Solarleistung je EW" },
+  { id: "industry", code: "IND", name: "Industrieanteil" },
+  { id: "jobs", code: "JOB", name: "Arbeitsplätze je EW" },
+  { id: "growth", code: "FLX", name: "Wachstum seit 2022", div: true },
+  { id: "vote_gruene", code: "GRN", name: "Grüne Zweitstimmen" },
+];
+const RAMP = ["#071426", "#0c3157", "#11658a", "#1fb3c4", "#7ff6ff", "#fff3c4", "#ffb020"];
+const DIV = ["#ff3b4a", "#7a1a2a", "#0c1a2a", "#11658a", "#3ef0ff"];
+
+let W, C, L, R, cities, routes, grid, H, Htarget, Hfrom, mode = "topo", lens = null;
+const cvs = document.getElementById("map"), ctx = cvs.getContext("2d");
+let vw = 0, vh = 0, dpr = 1;
+const cam = { x: 0, y: 0, z: 0.2 };
+const off = { c: document.createElement("canvas"), r: null, k: 0, dirty: true };
+let sel = null, hover = -1, anim = null;
+
+Promise.all(["world", "cities", "commuters", "lenses", "region"].map(n => fetch(`data/${n}.json`).then(r => r.json())))
+  .then(([w, c, cm, l, reg]) => { W = w; cities = c; routes = cm.routes; L = l; R = reg; init(); })
+  .catch(e => { document.getElementById("boot").textContent = "VERBINDUNG ZUR DATENBANK FEHLGESCHLAGEN"; console.error(e) });
+
+/* ---------- Gitter ---------- */
+function makeGrid(g) {
+  const r = g.radius, Wd = SQ3 * r, n = g.cols * g.rows, cx = new Float32Array(n), cy = new Float32Array(n);
+  for (let i = 0; i < n; i++) { const row = (i / g.cols) | 0, col = i % g.cols; cx[i] = Wd * (col + .5 * (row & 1)) + Wd / 2; cy[i] = 1.5 * r * row + r; }
+  const corners = []; for (let k = 0; k < 6; k++) { const a = Math.PI / 180 * (60 * k - 90); corners.push([Math.cos(a) * r, Math.sin(a) * r]); }
+  function neighbor(i, k) {
+    const row = (i / g.cols) | 0, col = i % g.cols, odd = row & 1;
+    const d = odd ? [[1, -1], [1, 0], [1, 1], [0, 1], [-1, 0], [0, -1]][k] : [[0, -1], [1, 0], [0, 1], [-1, 1], [-1, 0], [-1, -1]][k];
+    const cc = col + d[0], rr = row + d[1];
+    return cc < 0 || rr < 0 || cc >= g.cols || rr >= g.rows ? -1 : rr * g.cols + cc;
+  }
+  function cellAt(x, y) {
+    x -= Wd / 2; y -= r;
+    const q = (SQ3 / 3 * x - y / 3) / r, s = (2 / 3 * y) / r;
+    let rx = Math.round(q), rz = Math.round(s), ry = Math.round(-q - s);
+    const dx = Math.abs(rx - q), dy = Math.abs(ry - (-q - s)), dz = Math.abs(rz - s);
+    if (dx > dy && dx > dz) rx = -ry - rz; else if (dy <= dz) rz = -rx - ry;
+    const row = rz, col = rx + (rz - (rz & 1)) / 2;
+    return row < 0 || row >= g.rows || col < 0 || col >= g.cols ? -1 : row * g.cols + col;
+  }
+  return { n, cx, cy, corners, neighbor, cellAt, R: r };
+}
+
+/* ---------- Höhen und Farben je Modus ---------- */
+function lensNorm(l, v) {
+  if (v == null || isNaN(v)) return null;
+  const [a, b] = l.domain;
+  if (l.scale === "log") return clamp((Math.log(v) - Math.log(a)) / (Math.log(b) - Math.log(a)));
+  return clamp((v - a) / (b - a));
+}
+const clamp = v => Math.max(0, Math.min(1, v));
+function heightsFor(m) {
+  const h = new Float32Array(grid.n), owner = W.owner;
+  const l = m === "topo" ? null : L.lenses.find(x => x.id === m);
+  for (let i = 0; i < grid.n; i++) {
+    if (owner[i] < 0) { h[i] = 0; continue }
+    const base = Math.max(0, (W.elev[i] - 180) * (m === "topo" ? .075 : .018));
+    if (!l) { h[i] = W.base[i] === 0 ? 1 : base + 1; continue }
+    const t = lensNorm(l, l.values[W.gem[i]]);
+    h[i] = t == null ? base + 1 : base + 3 + (MODES.find(x => x.id === m).div ? Math.abs(t - .5) * 2 : t) * 74;
+  }
+  return h;
+}
+function hexToRgb(h) { const n = parseInt(h.slice(1), 16); return [n >> 16, n >> 8 & 255, n & 255] }
+const RAMPRGB = RAMP.map(hexToRgb), DIVRGB = DIV.map(hexToRgb);
+function rampAt(stops, t) { t = clamp(t) * (stops.length - 1); const i = Math.min(stops.length - 2, Math.floor(t)), f = t - i, a = stops[i], b = stops[i + 1]; return [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f, a[2] + (b[2] - a[2]) * f] }
+function topColor(i) {
+  if (mode === "topo") {
+    if (W.base[i] === 0) return [10, 60, 90];
+    const e = clamp((W.elev[i] - 200) / 620);
+    let c = rampAt([[6, 30, 44], [10, 62, 74], [18, 112, 120], [60, 190, 196], [170, 245, 250]], e);
+    if (W.feat[i] === 1) c = [c[0] * .7, c[1] * .9, c[2] * .75];
+    const b = (W.pct.built[i] || 0) / 100;
+    if (b > .15) { const k = Math.min(.75, b); c = [c[0] + (255 - c[0]) * k * .8, c[1] + (176 - c[1]) * k * .6, c[2] + (32 - c[2]) * k * .4] }
+    return c;
+  }
+  const t = lensNorm(lens, lens.values[W.gem[i]]);
+  if (t == null) return [30, 40, 50];
+  return MODES.find(x => x.id === mode).div ? rampAt(DIVRGB, t) : rampAt(RAMPRGB, t);
+}
+const rgb = (c, k = 1, a = 1) => `rgba(${c[0] * k | 0},${c[1] * k | 0},${c[2] * k | 0},${a})`;
+
+/* ---------- Projektion ---------- */
+const PX = (x) => x, PY = (y, h) => y * T - h;
+function worldBounds() { return [-60, -110, W.width + 60, W.height * T + 60] }
+function toScreen(px, py) { return [(px - cam.x) * cam.z + vw / 2, (py - cam.y) * cam.z + vh / 2] }
+function toProj(sx, sy) { return [(sx - vw / 2) / cam.z + cam.x, (sy - vh / 2) / cam.z + cam.y] }
+function pick(sx, sy) {
+  const [px, py] = toProj(sx, sy); let h = 0, c = -1;
+  for (let k = 0; k < 4; k++) { c = grid.cellAt(px, (py + h) / T); if (c < 0) return -1; h = H[c] }
+  return c;
+}
+
+/* ---------- Gelände in Offscreen-Puffer ---------- */
+function renderTerrain() {
+  const [bx0, by0, bx1, by1] = worldBounds();
+  const [ax, ay] = toProj(0, 0), [bx, by] = toProj(vw, vh);
+  const mx = (bx - ax) * .4, my = (by - ay) * .4;
+  let r = [Math.max(bx0, ax - mx), Math.max(by0, ay - my), Math.min(bx1, bx + mx), Math.min(by1, by + my)];
+  let k = cam.z * dpr; k = Math.min(k, 4096 / (r[2] - r[0]), 4096 / (r[3] - r[1]));
+  const c = off.c; c.width = Math.ceil((r[2] - r[0]) * k); c.height = Math.ceil((r[3] - r[1]) * k);
+  const g = c.getContext("2d");
+  g.setTransform(k, 0, 0, k, -r[0] * k, -r[1] * k);
+  g.fillStyle = "#04070c"; g.fillRect(r[0], r[1], r[2] - r[0], r[3] - r[1]);
+  const Cn = grid.corners, owner = W.owner, lw = 1 / k;
+  // Außenbereich: Drahtgitter
+  g.beginPath();
+  for (let i = 0; i < grid.n; i++) {
+    if (owner[i] >= 0) continue;
+    const x = grid.cx[i], y = grid.cy[i] * T;
+    if (x < r[0] - 30 || x > r[2] + 30 || y < r[1] - 30 || y > r[3] + 30) continue;
+    g.moveTo(x + Cn[0][0], y + Cn[0][1] * T); for (let q = 1; q < 6; q++) g.lineTo(x + Cn[q][0], y + Cn[q][1] * T); g.closePath();
+  }
+  g.strokeStyle = "rgba(62,240,255,.07)"; g.lineWidth = Math.max(lw, .8); g.stroke();
+  // Prismen von hinten nach vorn
+  g.lineJoin = "round";
+  for (let i = 0; i < grid.n; i++) {
+    if (owner[i] < 0) continue;
+    const x = grid.cx[i], yy = grid.cy[i] * T, h = H[i];
+    if (x < r[0] - 30 || x > r[2] + 30 || yy - h > r[3] + 30 || yy < r[1] - 30) continue;
+    const col = topColor(i);
+    if (h > 1.2) {
+      for (const [a, b, s] of [[2, 3, .55], [3, 4, .38]]) {
+        g.beginPath();
+        g.moveTo(x + Cn[a][0], yy + Cn[a][1] * T - h); g.lineTo(x + Cn[b][0], yy + Cn[b][1] * T - h);
+        g.lineTo(x + Cn[b][0], yy + Cn[b][1] * T); g.lineTo(x + Cn[a][0], yy + Cn[a][1] * T); g.closePath();
+        g.fillStyle = rgb(col, s); g.fill();
+      }
+    }
+    g.beginPath();
+    g.moveTo(x + Cn[0][0], yy + Cn[0][1] * T - h); for (let q = 1; q < 6; q++) g.lineTo(x + Cn[q][0], yy + Cn[q][1] * T - h); g.closePath();
+    g.fillStyle = rgb(col); g.fill();
+    g.strokeStyle = "rgba(62,240,255,.22)"; g.lineWidth = Math.max(lw, .6); g.stroke();
+  }
+  // Stadtlichter im Reliefmodus
+  if (mode === "topo") {
+    g.fillStyle = "rgba(255,214,120,.9)";
+    for (let i = 0; i < grid.n; i++) {
+      if (owner[i] < 0) continue; const b = W.pct.built[i] || 0; if (b < 12) continue;
+      const n = Math.round(b / 9); let s = i * 9301 + 49297;
+      for (let j = 0; j < n; j++) {
+        s = (s * 9301 + 49297) % 233280; const u = s / 233280 - .5; s = (s * 9301 + 49297) % 233280; const v = s / 233280 - .5;
+        g.fillRect(grid.cx[i] + u * 34, grid.cy[i] * T + v * 26 * T - H[i], 1.6, 1.6);
+      }
+    }
+  }
+  // Flüsse und Seen
+  const hAt = (x, y) => { const c = grid.cellAt(x, y); return c < 0 ? 0 : H[c] };
+  g.fillStyle = "rgba(62,240,255,.35)";
+  for (const lk of W.lakes) { const p = lk.p; g.beginPath(); for (let j = 0; j < p.length; j += 2) g[j ? "lineTo" : "moveTo"](p[j], PY(p[j + 1], hAt(p[j], p[j + 1]))); g.closePath(); g.fill() }
+  for (const pass of [[3.2, .12], [1, .85]]) {
+    for (const rv of W.rivers) {
+      if (rv.k < 2 && cam.z < .35) continue;
+      const p = rv.p; g.beginPath();
+      for (let j = 0; j < p.length; j += 2) g[j ? "lineTo" : "moveTo"](p[j], PY(p[j + 1], hAt(p[j], p[j + 1])));
+      g.strokeStyle = `rgba(62,240,255,${pass[1] * (rv.k === 3 ? 1 : rv.k === 2 ? .8 : .5)})`;
+      g.lineWidth = pass[0] * (rv.k === 3 ? 1.6 : rv.k === 2 ? 1 : .6) * Math.max(1, .5 / cam.z);
+      g.stroke();
+    }
+  }
+  // Sektorgrenzen
+  for (const pass of [[6, "rgba(255,176,32,.12)", "rgba(62,240,255,.18)"], [1.4, "rgba(255,176,32,.85)", "rgba(62,240,255,.95)"]]) {
+    for (const outer of [false, true]) {
+      g.beginPath();
+      for (let i = 0; i < grid.n; i++) {
+        if (owner[i] < 0) continue;
+        for (let q = 0; q < 6; q++) {
+          const j = grid.neighbor(i, q), oj = j < 0 ? -1 : owner[j];
+          if (oj === owner[i] || (oj < 0) !== outer) continue;
+          if (!outer && j < i) continue;
+          const x = grid.cx[i], yy = grid.cy[i] * T, h = Math.max(H[i], oj >= 0 ? H[j] : 0);
+          g.moveTo(x + Cn[q][0], yy + Cn[q][1] * T - h); g.lineTo(x + Cn[(q + 1) % 6][0], yy + Cn[(q + 1) % 6][1] * T - h);
+        }
+      }
+      g.strokeStyle = outer ? pass[2] : pass[1]; g.lineWidth = pass[0] * Math.max(1, .45 / cam.z); g.stroke();
+    }
+  }
+  off.r = r; off.k = k; off.dirty = false;
+}
+
+/* ---------- Bildaufbau ---------- */
+let lastRender = 0, renderTimer = 0;
+function needTerrain() {
+  if (off.dirty || !off.r) return true;
+  const ratio = cam.z * dpr / off.k; if (ratio < .8 || ratio > 1.3) return true;
+  const [ax, ay] = toProj(0, 0), [bx, by] = toProj(vw, vh), [bx0, by0, bx1, by1] = worldBounds(), r = off.r;
+  return (ax < r[0] && r[0] > bx0) || (ay < r[1] && r[1] > by0) || (bx > r[2] && r[2] < bx1) || (by > r[3] && r[3] < by1);
+}
+function beaconBase(c) { const i = c.cell; return [c.x, PY(c.y, H[i] || 0)] }
+function frame(t) {
+  if (anim) {
+    const f = Math.min(1, (t - anim.t0) / 700), e = f < .5 ? 2 * f * f : 1 - Math.pow(-2 * f + 2, 2) / 2;
+    for (let i = 0; i < grid.n; i++) H[i] = Hfrom[i] + (Htarget[i] - Hfrom[i]) * e;
+    off.dirty = true; if (f >= 1) anim = null;
+  }
+  if (needTerrain()) {
+    if (anim || !off.r || t - lastRender > 90 || off.dirty) { renderTerrain(); lastRender = t }
+  }
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.fillStyle = "#04070c"; ctx.fillRect(0, 0, vw, vh);
+  drawStars();
+  const r = off.r, [sx, sy] = toScreen(r[0], r[1]);
+  ctx.imageSmoothingEnabled = true;
+  ctx.drawImage(off.c, sx, sy, (r[2] - r[0]) * cam.z, (r[3] - r[1]) * cam.z);
+  // Hover-Zelle
+  if (hover >= 0 && W.owner[hover] >= 0) {
+    ctx.beginPath(); const Cn = grid.corners, x = grid.cx[hover], yy = grid.cy[hover] * T, h = H[hover];
+    for (let q = 0; q < 6; q++) { const [a, b] = toScreen(x + Cn[q][0], yy + Cn[q][1] * T - h); ctx[q ? "lineTo" : "moveTo"](a, b) }
+    ctx.closePath(); ctx.strokeStyle = "#ffb020"; ctx.lineWidth = 2; ctx.shadowColor = "#ffb020"; ctx.shadowBlur = 10; ctx.stroke(); ctx.shadowBlur = 0;
+  }
+  if (document.getElementById("t-flow").checked) drawFlows(t);
+  drawBeacons(t);
+  requestAnimationFrame(frame);
+}
+let stars = null;
+function drawStars() {
+  if (!stars) { stars = []; let s = 7; for (let i = 0; i < 260; i++) { s = (s * 16807) % 2147483647; const a = s / 2147483647; s = (s * 16807) % 2147483647; const b = s / 2147483647; s = (s * 16807) % 2147483647; stars.push([a, b, s / 2147483647]) } }
+  for (const [a, b, c] of stars) { ctx.fillStyle = `rgba(160,230,255,${.08 + c * .25})`; ctx.fillRect(a * vw, b * vh, c > .9 ? 1.5 : 1, c > .9 ? 1.5 : 1) }
+}
+function arcPoint(p0, p1, c, u) { const v = 1 - u; return [v * v * p0[0] + 2 * v * u * c[0] + u * u * p1[0], v * v * p0[1] + 2 * v * u * c[1] + u * u * p1[1]] }
+function drawFlows(t) {
+  const byId = cityById;
+  ctx.lineCap = "round";
+  for (const rt of routes) {
+    const a = byId.get(rt.from), b = byId.get(rt.to); if (!a || !b) continue;
+    const p0 = toScreen(...beaconBase(a)), p1 = toScreen(...beaconBase(b));
+    const d = Math.hypot(p1[0] - p0[0], p1[1] - p0[1]), c = [(p0[0] + p1[0]) / 2, (p0[1] + p1[1]) / 2 - d * .38];
+    const focus = sel && (sel.id === rt.from || sel.id === rt.to);
+    ctx.beginPath(); ctx.moveTo(...p0); ctx.quadraticCurveTo(c[0], c[1], p1[0], p1[1]);
+    ctx.strokeStyle = focus ? "rgba(255,176,32,.55)" : sel ? "rgba(255,176,32,.06)" : "rgba(255,176,32,.16)";
+    ctx.lineWidth = .6 + Math.sqrt(rt.n / 1000) * .8; ctx.stroke();
+    const n = Math.max(1, Math.round(rt.n / 1400)), sp = 3200 + (rt.n % 997);
+    for (let j = 0; j < n; j++) {
+      const u = ((t / sp) + j / n + (rt.n % 101) / 101) % 1;
+      for (let s = 0; s < 4; s++) {
+        const uu = u - s * .012; if (uu < 0) continue;
+        const [x, y] = arcPoint(p0, p1, c, uu);
+        ctx.fillStyle = `rgba(255,${200 - s * 25},${80 - s * 15},${(focus || !sel ? .95 : .2) * (1 - s * .24)})`;
+        ctx.fillRect(x - 1.3, y - 1.3, 2.6 - s * .4, 2.6 - s * .4);
+      }
+    }
+  }
+}
+function drawBeacons(t) {
+  const showL = document.getElementById("t-lbl").checked, placed = [], maxL = Math.round(Math.min(80, 10 + cam.z * 45));
+  ctx.font = "600 11px 'Chakra Petch', sans-serif"; ctx.textBaseline = "alphabetic";
+  for (const c of citiesByPop) {
+    const [x, y] = toScreen(...beaconBase(c));
+    if (x < -50 || x > vw + 50 || y < -50 || y > vh + 50) continue;
+    const big = c.population, len = 8 + Math.log10(big / 400) * 13 * Math.min(1.6, .7 + cam.z), isSel = sel && sel.id === c.id;
+    const pulse = .5 + .5 * Math.sin(t / 600 + c.x);
+    ctx.strokeStyle = isSel ? "#ffb020" : c.capital ? "rgba(255,59,74,.95)" : "rgba(62,240,255,.85)";
+    ctx.lineWidth = isSel ? 2 : 1.2;
+    ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x, y - len); ctx.stroke();
+    ctx.beginPath(); ctx.ellipse(x, y, 4 + Math.sqrt(big) / 70 * cam.z * 4 + pulse * 2, (4 + Math.sqrt(big) / 70 * cam.z * 4 + pulse * 2) * T, 0, 0, Math.PI * 2); ctx.globalAlpha = .5; ctx.stroke(); ctx.globalAlpha = 1;
+    ctx.fillStyle = ctx.strokeStyle; ctx.fillRect(x - 2, y - len - 2, 4, 4);
+    if (!showL) continue;
+    const name = c.name.toUpperCase(), pop = N0(c.population);
+    const w = Math.max(ctx.measureText(name).width, pop.length * 6.2) + 10, bx = x + 5, by = y - len - 22, box = [bx - 6, by - 6, bx + w + 6, by + 30];
+    if (!isSel && placed.some(p => box[0] < p[2] && box[2] > p[0] && box[1] < p[3] && box[3] > p[1])) continue;
+    placed.push(box);
+    ctx.fillStyle = "rgba(4,10,18,.78)"; ctx.fillRect(bx, by, w, 24);
+    ctx.fillStyle = isSel ? "#ffb020" : c.capital ? "#ff3b4a" : "#3ef0ff"; ctx.fillRect(bx, by, 2, 24);
+    ctx.fillStyle = isSel ? "#ffb020" : "#d8f6fa"; ctx.font = "600 11px 'Chakra Petch', sans-serif"; ctx.fillText(name, bx + 6, by + 10);
+    ctx.fillStyle = "#6f97a0"; ctx.font = "10px 'JetBrains Mono', monospace"; ctx.fillText(pop, bx + 6, by + 21);
+    ctx.font = "600 11px 'Chakra Petch', sans-serif";
+    if (placed.length >= maxL) break;
+  }
+}
+
+/* ---------- Oberfläche ---------- */
+let cityById, citiesByPop;
+function init() {
+  grid = makeGrid(W.grid);
+  cityById = new Map(cities.map(c => [c.id, c]));
+  citiesByPop = [...cities].sort((a, b) => b.population - a.population);
+  H = heightsFor("topo");
+  resize(); fit();
+  addEventListener("resize", () => { resize(); off.dirty = true });
+  hudTop(); buildModes(); setLegend(); ticker();
+  showDossier(cities.find(c => c.capital) || cities[0]);
+  bindInput();
+  requestAnimationFrame(frame);
+  const b = document.getElementById("boot"); b.style.opacity = 0; setTimeout(() => b.remove(), 700);
+  setInterval(() => { const d = new Date(); document.getElementById("r-time").textContent = `${d.getFullYear()}.${String(Math.floor((d - new Date(d.getFullYear(), 0, 0)) / 864e5)).padStart(3, "0")} · ${d.toLocaleTimeString("de-DE")}` }, 1000);
+}
+function resize() { dpr = Math.min(2, devicePixelRatio || 1); vw = innerWidth; vh = innerHeight; cvs.width = vw * dpr; cvs.height = vh * dpr }
+function fit() {
+  const [x0, y0, x1, y1] = [W.width * .14, W.height * T * .12, W.width * .9, W.height * T * .95];
+  if (vw <= 860) {   // Handy: Karte zwischen Dossier (oben) und Scan-Leiste (unten)
+    const top = 66 + vh * .3 + 10, bot = vh - 150;
+    cam.z = Math.min(vw / (x1 - x0), (bot - top) / (y1 - y0)) * .98;
+    cam.x = (x0 + x1) / 2; cam.y = (y0 + y1) / 2 - ((top + bot) / 2 - vh / 2) / cam.z;
+    return;
+  }
+  cam.z = Math.min((vw - 560) / (x1 - x0), (vh - 120) / (y1 - y0)) * .98;
+  cam.x = (x0 + x1) / 2 - 20 / cam.z; cam.y = (y0 + y1) / 2 - 10 / cam.z;
+}
+function hudTop() {
+  const set = (id, h) => document.getElementById(id).innerHTML = h;
+  set("r-pop", N0(R.population));
+  set("r-crd", `${N2(R.trade_tax / 1e9)} <small>Mrd. €</small>`);
+  set("r-nrg", `${N2(R.energy.solar_kw / 1e6)} <small>GW</small>`);
+  set("r-ind", N0(R.prod_jobs));
+  set("r-sci", N0(R.students));
+  set("r-gdp", `${N1(R.gdp / 1e9)} <small>Mrd. €</small>`);
+}
+function buildModes() {
+  const box = document.getElementById("modes");
+  box.innerHTML = MODES.map((m, i) => `<button type="button" data-m="${m.id}" aria-pressed="${m.id === mode}"><span class="k">${m.code}</span><span class="nm">${m.name}</span><kbd>${i + 1}</kbd></button>`).join("");
+  box.addEventListener("click", e => { const b = e.target.closest("button"); if (b) setMode(b.dataset.m) });
+}
+function setMode(m) {
+  if (m === mode) return;
+  mode = m; lens = m === "topo" ? null : L.lenses.find(x => x.id === m);
+  Hfrom = H.slice(); Htarget = heightsFor(m); H = Hfrom.slice();
+  anim = matchMedia("(prefers-reduced-motion: reduce)").matches ? null : { t0: performance.now() };
+  if (!anim) H = Htarget;
+  off.dirty = true;
+  document.querySelectorAll("#modes button").forEach(b => b.setAttribute("aria-pressed", b.dataset.m === m));
+  setLegend(); if (sel) showDossier(sel);
+}
+function fmtLens(l, v) {
+  if (v == null) return "–";
+  switch (l.format) {
+    case "pct": return (l.id === "growth" || l.id === "taxchange" ? (v > 0 ? "+" : "") : "") + N1(v * 100) + " %";
+    case "eur": return N0(v) + " €"; case "dec1": return N1(v); case "dec2": return N2(v); default: return N0(v) + (l.unit && !l.unit.includes("%") ? " " + l.unit : "");
+  }
+}
+function setLegend() {
+  const el = document.getElementById("legend");
+  if (mode === "topo") {
+    el.innerHTML = `<div class="lbl">Höhe über NHN</div><div class="bar" style="background:linear-gradient(90deg,#061e2c,#0a3e4a,#127078,#3cbec4,#aaf5fa)"></div><div class="ends"><span>200 m</span><span>820 m</span></div>
+      <p>Prismenhöhe = Gelände. Goldene Lichter = bebaute Fläche (WorldCover). Cyan Linie = Regionsgrenze, Gold = Sektorgrenzen (Landkreise).</p>`;
+    return;
+  }
+  const m = MODES.find(x => x.id === mode), stops = m.div ? DIV : RAMP;
+  el.innerHTML = `<div class="lbl">${lens.name}${lens.unit ? " · " + lens.unit : ""}</div><div class="bar" style="background:linear-gradient(90deg,${stops.join(",")})"></div>
+    <div class="ends"><span>${fmtLens(lens, lens.domain[0])}</span><span>${fmtLens(lens, lens.domain[1])}</span></div>
+    <p>${m.div ? "Prismenhöhe = Abstand von null, Farbe = Richtung." : "Prismenhöhe und Farbe = Messwert der Gemeinde."} ${lens.description || ""}</p>`;
+}
+function rankOf(l, i) {
+  const v = l.values[i]; if (v == null) return null;
+  let r = 1; for (const x of l.values) if (x != null && x > v) r++;
+  return r;
+}
+function showDossier(c) {
+  sel = c; const i = cities.indexOf(c), el = document.getElementById("dossier");
+  const kreis = W.kreise[c.kreis]?.name || "";
+  const gauges = ["density", "taxpower", "solarpower", "industry", "jobs", "growth"].map(id => {
+    const l = L.lenses.find(x => x.id === id), v = l.values[i], t = lensNorm(l, v), rk = rankOf(l, i);
+    return `<div class="gauge"><span class="t">${l.name}</span><span class="n">${fmtLens(l, v)}</span><div class="track"><i style="width:${(t ?? 0) * 100}%"></i></div><span class="rk">${rk ? `RANG ${rk} / 179` : "KEINE DATEN"}</span></div>`;
+  }).join("");
+  const ts = c.trade_tax_series, vals = ts?.values || [], mx = Math.max(...vals, 1);
+  const pts = vals.map((v, j) => `${4 + j * (272 / (vals.length - 1))},${54 - v / mx * 48}`).join(" ");
+  const m = c.mayor;
+  el.innerHTML = `<div class="class">${c.capital ? "NEXUS · HAUPTKOLONIE" : c.population > 40000 ? "KOLONIE KLASSE I" : c.population > 12000 ? "KOLONIE KLASSE II" : "AUSSENPOSTEN"}</div>
+    <h1>${c.name}</h1><div class="sub">SEKTOR ${kreis.toUpperCase()} · AGS ${c.id}</div>
+    <div class="big"><div><span class="lbl">Population</span><b>${N0(c.population)}</b></div><div><span class="lbl">Rang</span><b>${c.rank_pop ?? "–"} / 179</b></div>
+      <div><span class="lbl">Arbeitsplätze</span><b>${N0(c.emp_work ?? 0)}</b></div><div><span class="lbl">Transitsaldo</span><b style="color:${(c.commute_balance ?? 0) >= 0 ? "#3ef0ff" : "#ff3b4a"}">${(c.commute_balance ?? 0) > 0 ? "+" : ""}${N0(c.commute_balance ?? 0)}</b></div></div>
+    <h3>Kommandantur</h3>
+    <div class="cmd"><span>${m?.title || "Bürgermeister"}</span><span>${m ? (m.vacant ? "vakant" : `${m.name}${m.party ? " · " + m.party : ""}`) : "unbekannt"}</span></div>
+    <div class="cmd"><span>Profil</span><span>${c.profile || "geheimgehalten"}</span></div>
+    <h3>Telemetrie</h3>${gauges}
+    <h3>Credits · Gewerbesteuer ${ts?.years?.[0] ?? ""}–${ts?.years?.at(-1) ?? ""}</h3>
+    <svg viewBox="0 0 280 60" style="width:100%;height:auto;display:block" aria-label="Verlauf der Gewerbesteuer">
+      <polyline points="${pts}" fill="none" stroke="#ffb020" stroke-width="1.6"/>
+      ${vals.length ? `<circle cx="${4 + (vals.length - 1) * (272 / (vals.length - 1))}" cy="${54 - vals.at(-1) / mx * 48}" r="3" fill="#ffb020"/>` : ""}
+    </svg>
+    <div class="cmd" style="border:0"><span>${ts?.years?.at(-1) ?? ""}</span><span style="color:#ffb020">${vals.length ? N1(vals.at(-1) / 1e6) + " Mio. €" : "–"}</span></div>`;
+}
+function ticker() {
+  const top = routes.slice(0, 8).map(r => `TRANSIT <em>${cityById.get(r.from).name} → ${cityById.get(r.to).name}</em> ${N0(r.n)} Pendler/Tag`);
+  const solar = [...cities].sort((a, b) => (b.solar_w_pc || 0) - (a.solar_w_pc || 0))[0];
+  const tax = [...cities].sort((a, b) => (b.tax_power_pc || 0) - (a.tax_power_pc || 0))[0];
+  const grow = [...cities].sort((a, b) => (b.growth || 0) - (a.growth || 0))[0];
+  const items = [`ENERGIEGITTER <em>${N0(R.energy.solar)}</em> Solaranlagen · ${N0(R.energy.wind)} Windturbinen online`,
+    `HÖCHSTE SOLARDICHTE <em>${solar.name}</em> ${N0(solar.solar_w_pc)} W je Kopf`,
+    `CREDIT-SPITZE <em>${tax.name}</em> ${N0(tax.tax_power_pc)} € Steuerkraft je Kopf`,
+    `WACHSTUMSALARM <em>${grow.name}</em> +${N1(grow.growth * 100)} % seit 2022`, ...top];
+  document.getElementById("ticker").innerHTML = items.join("  ///  ");
+}
+
+/* ---------- Eingabe ---------- */
+function bindInput() {
+  let drag = null, moved = 0;
+  const pts = new Map();
+  cvs.addEventListener("pointerdown", e => { cvs.setPointerCapture(e.pointerId); pts.set(e.pointerId, [e.clientX, e.clientY]); drag = { x: e.clientX, y: e.clientY }; moved = 0 });
+  cvs.addEventListener("pointermove", e => {
+    if (pts.has(e.pointerId) && pts.size === 2) {
+      const old = [...pts.values()], d0 = Math.hypot(old[0][0] - old[1][0], old[0][1] - old[1][1]);
+      pts.set(e.pointerId, [e.clientX, e.clientY]);
+      const nw = [...pts.values()], d1 = Math.hypot(nw[0][0] - nw[1][0], nw[0][1] - nw[1][1]);
+      zoomAt((nw[0][0] + nw[1][0]) / 2, (nw[0][1] + nw[1][1]) / 2, d1 / d0); moved = 99; return;
+    }
+    if (drag && pts.has(e.pointerId)) {
+      const dx = e.clientX - drag.x, dy = e.clientY - drag.y; moved += Math.abs(dx) + Math.abs(dy);
+      cam.x -= dx / cam.z; cam.y -= dy / cam.z; drag = { x: e.clientX, y: e.clientY }; pts.set(e.pointerId, [e.clientX, e.clientY]);
+    }
+    hover = pick(e.clientX, e.clientY); probe(hover);
+  });
+  const up = e => {
+    pts.delete(e.pointerId);
+    if (drag && moved < 6) { const c = pick(e.clientX, e.clientY); const city = nearestCity(e.clientX, e.clientY) || (c >= 0 && W.gem[c] >= 0 ? cities[W.gem[c]] : null); if (city) showDossier(city) }
+    if (!pts.size) drag = null;
+  };
+  cvs.addEventListener("pointerup", up); cvs.addEventListener("pointercancel", up);
+  cvs.addEventListener("pointerleave", () => { hover = -1 });
+  cvs.addEventListener("wheel", e => { e.preventDefault(); zoomAt(e.clientX, e.clientY, Math.exp(-e.deltaY * .0015)) }, { passive: false });
+  addEventListener("keydown", e => { const n = +e.key; if (n >= 1 && n <= MODES.length) setMode(MODES[n - 1].id) });
+}
+function nearestCity(sx, sy) {
+  let best = null, bd = 14;
+  for (const c of cities) { const [x, y] = toScreen(...beaconBase(c)); const d = Math.hypot(x - sx, y - sy); if (d < bd) { bd = d; best = c } }
+  return best;
+}
+function zoomAt(sx, sy, f) {
+  const [px, py] = toProj(sx, sy);
+  cam.z = Math.max(.08, Math.min(3, cam.z * f));
+  cam.x = px - (sx - vw / 2) / cam.z; cam.y = py - (sy - vh / 2) / cam.z;
+}
+function probe(i) {
+  const el = document.getElementById("probe");
+  if (i < 0 || W.owner[i] < 0) { el.textContent = "SONDE · außerhalb des Sektors"; return }
+  const g = cities[W.gem[i]], e = W.grid.e_min + grid.cx[i] / 25 * 450, n = W.grid.n_max - grid.cy[i] / 25 * 450;
+  const land = W.tables.base[W.base[i]] + (W.feat[i] ? " / " + W.tables.feat[W.feat[i]] : "");
+  const val = lens ? " · " + fmtLens(lens, lens.values[W.gem[i]]) : "";
+  el.textContent = `SONDE · ZELLE ${i} · E ${N1(e / 1000)} N ${N1(n / 1000)} km · ${N0(W.elev[i])} m · ${g.name.toUpperCase()} · ${land}${val}`;
+}
+</script>
