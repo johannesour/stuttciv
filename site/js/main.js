@@ -16,7 +16,7 @@ const optional = n => load(n).catch(() => null);
 async function boot() {
   const [world, cities, kreise, region] = await Promise.all(["world", "cities", "kreise", "region"].map(load));
   const extra = Object.fromEntries(await Promise.all(
-    ["lenses", "sources", "wonders", "resources", "infrastructure", "commuters", "districts", "military", "labels", "startups", "transit"]
+    ["lenses", "sources", "wonders", "resources", "infrastructure", "commuters", "districts", "military", "labels", "startups", "transit", "research"]
       .map(async n => [n, await optional(n)])));
   const grid = new Grid(world.grid);
   const cam = new Camera(world.width, world.height);
@@ -96,7 +96,7 @@ async function boot() {
   // Look-Umschalter: Civ ⟷ Sci-Fi. Kamera, Auswahl und Linse wandern mit.
   sf = new SciFi(document.getElementById("scifi"),
     { world, cities, region, kreise, commuters: extra.commuters, lenses: extra.lenses, wonders: extra.wonders, resources: extra.resources,
-      infrastructure: extra.infrastructure, startups: extra.startups, military: extra.military, sources: extra.sources, transit: extra.transit },
+      infrastructure: extra.infrastructure, startups: extra.startups, military: extra.military, sources: extra.sources, transit: extra.transit, research: extra.research },
     { app, modals, onSelect: c => app.setHash(slug(c.name)), share: () => app.share(), toCiv: () => setLook("civ") });
   const sw = document.getElementById("look-switch"), brand = document.getElementById("brand");
   let look = "civ";

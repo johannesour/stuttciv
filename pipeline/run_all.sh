@@ -24,6 +24,7 @@ uv run python build_cities.py
 uv run python fetch_wikidata.py
 uv run python build_layers.py
 uv run python build_transit.py
+uv run python build_research.py
 uv run python build_startups.py
 uv run python fetch_mastr.py
 uv run python build_energy.py

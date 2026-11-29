@@ -99,6 +99,13 @@
     "retrieved": "2026-11-27",
     "sha256": "784892db21898d212f44a209612123f2f8c3d5ddf87351cf6103e3cabd3e3f73",
     "bytes": 212816860
+   },
+   {
+    "file": "research_osm.json",
+    "url": "https://download.geofabrik.de/europe/germany/baden-wuerttemberg/stuttgart-regbez-latest.osm.pbf",
+    "retrieved": "2026-11-29",
+    "sha256": "e0ed18cd2d07b41e0b6bd8a017cc90de9104da67838a8bd6cdeb9aa88585425e",
+    "bytes": 808
    }
   ],
   "title": "OpenStreetMap, Extrakt Regierungsbezirk Stuttgart",
@@ -106,12 +113,14 @@
   "homepage": "https://download.geofabrik.de/europe/germany/baden-wuerttemberg/stuttgart-regbez.html",
   "license": "ODbL 1.0",
   "used_for": [
+   "Forschungsstandorte ohne Wikidata-Koordinate",
    "Gewässer",
-   "Straßen",
-   "Schiene",
    "Haltestellen",
-   "Weinberge",
-   "Orte"
+   "Orte",
+   "S- und U-Bahn-Netz",
+   "Schiene",
+   "Straßen",
+   "Weinberge"
   ]
  },
  "gv_isys": {
@@ -217,6 +226,13 @@
     "retrieved": "2026-11-27",
     "sha256": "085a129b2e99a8d35e6e03f09b3ba512f70decdb90fd4c0f3bbb213d08ec6a31",
     "bytes": 23788
+   },
+   {
+    "file": "research_wikidata.json",
+    "url": "https://query.wikidata.org/sparql",
+    "retrieved": "2026-11-29",
+    "sha256": "d3a773461fad065a79b71138c14288adede4c8a535aeaeca8df5c84ef8acc422",
+    "bytes": 64300
    }
   ],
   "title": "Wikidata (Abfrage kuratierter Objekte)",
@@ -224,9 +240,10 @@
   "homepage": "https://www.wikidata.org",
   "license": "CC0 1.0",
   "used_for": [
-   "Wunder",
+   "Forschungseinrichtungen",
+   "Hochschulen",
    "Unternehmenssitze",
-   "Hochschulen"
+   "Wunder"
   ]
  },
  "pendleratlas": {
@@ -592,5 +609,24 @@
    "Großanlagen"
   ],
   "vintage": "abgerufen 2026-11-27"
+ },
+ "wmfi": {
+  "files": [
+   {
+    "file": "wmf_region.csv",
+    "url": "https://www.weltmarktfuehrerindex.de/branchen",
+    "retrieved": "2026-11-29",
+    "sha256": "695959a546df29b19687c13b0a13775cd610c2403953bc389c9db23e9127ff46",
+    "bytes": 3069
+   }
+  ],
+  "title": "Weltmarktführer-Index DACH (öffentliche Liste, Auszug Region Stuttgart)",
+  "publisher": "Akademie Deutscher Weltmarktführer / UEC University Entrepreneurship Corporation gGmbH, Stuttgart",
+  "homepage": "https://www.weltmarktfuehrerindex.de/",
+  "license": "keine offene Lizenz angegeben; übernommen sind nur Fakten mit Quellenlink",
+  "used_for": [
+   "Weltmarktführer"
+  ],
+  "vintage": "abgerufen 2026-11-29"
  }
 }

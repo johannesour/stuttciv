@@ -342,6 +342,33 @@ export const ART = {
     d.windows(5, 45, 24, 6, 5, 1); d.windows(33, 44, 20, 6, 4, 1);
     d.flag(40, 26, o?.us ? ["#b22234", "#ffffff", "#3c3b6e"] : ["#1a1a1a", "#dd0000", "#ffce00"]);
   },
+  aerospace(d) {
+    d.ground(26, "stone");
+    d.box(6, 38, 26, 17, 6, "light", "wall", "light"); d.rect(8, 42, 22, 3, "glass2"); d.rect(8, 48, 22, 3, "glass2");
+    d.poly([[44, 52], [44, 22], [47, 12], [50, 22], [50, 52]], "light");
+    d.poly([[47, 12], [50, 22], [50, 52], [47, 52]], "wall", true);
+    d.poly([[44, 44], [39, 54], [44, 52]], "accent"); d.poly([[50, 44], [55, 54], [50, 52]], "accent");
+    d.ell(47, 28, 1.8, 1.8, "glass2"); d.rect(44, 36, 6, 2, "red");
+    d.line([[16, 38], [16, 28]], "metal2", 1); d.ell(16, 26, 6, 4, "metal", Math.PI * .1, Math.PI * 1.1);
+  },
+  datacenter(d) {
+    d.ground(28, "stone");
+    d.box(8, 26, 40, 29, 9, "slate2", "slate", "metal");
+    for (let i = 0; i < 4; i++) { d.rect(11 + i * 9, 30, 7, 22, "dark"); for (let k = 0; k < 6; k++) d.rect(12.5 + i * 9, 32 + k * 3.4, 4, 1.4, k % 2 ? "glass" : "accent"); }
+    d.line([[52, 22], [56, 14], [60, 22]], "metal2", 1);
+  },
+  champion(d) {
+    d.ground(28, "stone");
+    d.rect(4, 38, 40, 17, "wall"); d.poly([[44, 38], [52, 33], [52, 50], [44, 55]], "wall2");
+    for (let i = 0; i < 3; i++) d.poly([[4 + i * 13.3, 38], [4 + i * 13.3, 29], [17.3 + i * 13.3, 38]], i % 2 ? "roof" : "roof2");
+    d.windows(6, 42, 36, 9, 5, 1, "glass2");
+    d.rect(4, 35, 40, 3.5, "gold");
+    d.line([[50, 33], [50, 25]], "metal2", 1.4); d.poly([[45, 26], [55, 26], [53, 24], [47, 24]], "gold");
+    d.ell(50, 14, 9.5, 9.5, "water");
+    d.poly([[43, 11], [47, 7], [52, 9], [51, 13], [47, 16], [44, 15]], "green");
+    d.poly([[52, 17], [57, 14], [59, 18], [55, 22], [52, 21]], "green");
+    d.star(57, 6, 3.2, "gold");
+  },
   airport(d) {
     d.poly([[0, 52], [64, 40], [64, 48], [0, 60]], "slate2");
     d.box(6, 38, 34, 12, 7, "glass", "glass2", "light");
@@ -377,6 +404,8 @@ export function motifOf(kind, it) {
   if (kind === "startup") return BY_STARTUP[it.kind] || "office";
   if (kind === "military") return "barracks";
   if (kind === "airport") return "airport";
+  if (kind === "champion") return "champion";
+  if (kind === "institute") return it.kind === "dlr" ? "aerospace" : it.kind === "hpc" ? "datacenter" : /WINSENT/.test(it.short) ? "wind" : it.kind === "industry" ? "hq" : "lab";
   if (kind === "port") return "port";
   return "museum";
 }

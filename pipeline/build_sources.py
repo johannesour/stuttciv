@@ -3,7 +3,7 @@ import json
 from common import SOURCES, write_json
 
 reg = json.loads(SOURCES.read_text())
-ORDER = ["gv_isys", "ba_gemband", "svb_bw", "pendleratlas", "vgrdl", "genesis", "zensus", "mastr", "btw25", "btw25_wkr", "abgeordnetenwatch", "wikipedia_people", "vg250", "copdem", "worldcover", "osm", "wikidata"]
+ORDER = ["gv_isys", "ba_gemband", "svb_bw", "pendleratlas", "vgrdl", "genesis", "zensus", "mastr", "btw25", "btw25_wkr", "abgeordnetenwatch", "wikipedia_people", "vg250", "copdem", "worldcover", "osm", "wikidata", "wmfi"]
 out = []
 for sid in sorted(reg, key=lambda s: ORDER.index(s) if s in ORDER else 99):
     e = reg[sid]
