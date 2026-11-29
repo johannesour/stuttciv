@@ -7,6 +7,8 @@ import { Minimap } from "./minimap.js";
 import { App } from "./app.js";
 import { SciFi } from "./scifi.js";
 import { slug } from "./format.js";
+import { modals } from "./modals.js";
+import { showWelcome, seenWelcome } from "./welcome.js";
 
 const load = n => fetch(`data/${n}.json`).then(r => { if (!r.ok) throw new Error(`${n}.json: ${r.status}`); return r.json(); });
 const optional = n => load(n).catch(() => null);
@@ -21,7 +23,15 @@ async function boot() {
   const canvas = document.getElementById("map");
   const map = new MapRenderer(canvas, world, grid, cam);
   map.resize();
-  cam.fit(1.0);
+  // Startansicht: die Region selbst (nicht das ganze Raster) zwischen Kopf- und Linsenleiste einpassen
+  const bbox = [1e9, 1e9, -1e9, -1e9];
+  for (let i = 0; i < grid.N; i++) if (world.owner[i] >= 0) { const x = grid.cx[i], y = grid.cy[i]; bbox[0] = Math.min(bbox[0], x); bbox[1] = Math.min(bbox[1], y); bbox[2] = Math.max(bbox[2], x); bbox[3] = Math.max(bbox[3], y); }
+  const fitRegion = () => {
+    const top = 56, bottom = innerWidth > 720 ? 64 : 120, side = innerWidth > 720 ? 40 : 12;
+    const z = Math.min((cam.vw - 2 * side) / (bbox[2] - bbox[0]), (cam.vh - top - bottom) / (bbox[3] - bbox[1]));
+    cam.z = Math.max(cam.minZ, z); cam.x = (bbox[0] + bbox[2]) / 2; cam.y = (bbox[1] + bbox[3]) / 2 - (top - bottom) / 2 / cam.z; cam.clamp();
+  };
+  cam.fit(1.0); fitRegion();
 
   const app = new App({ world, cities, kreise, region, grid, cam, map, ...extra });
   const banners = new Banners(document.getElementById("banners"), cities, cam, c => app.openCity(c));
@@ -30,11 +40,17 @@ async function boot() {
   app.banners = banners; app.minimap = mini;
   window.__stuttciv = { app, map, cam, grid, world };
 
-  let raf = 0;
+  let raf = 0, ready = false;
+  const ld = document.getElementById("loading");
+  const reveal = () => {
+    if (ready) return; ready = true; ld.classList.add("gone"); setTimeout(() => ld.remove(), 600);
+    if (!seenWelcome() && !location.hash) setTimeout(() => app.showWelcome?.(), 450);
+  };
   const frame = now => {
     raf = 0;
     const moving = cam.step(now);
     const pending = map.draw(now);
+    if (!pending) reveal();
     banners.update(); mini.draw(); app.frame(now);
     if (moving || pending || app.animating) request();
   };
@@ -78,13 +94,16 @@ async function boot() {
   request();
 
   // Look-Umschalter: Civ ⟷ Sci-Fi. Kamera, Auswahl und Linse wandern mit.
-  sf = new SciFi(document.getElementById("scifi"), { world, cities, region, commuters: extra.commuters, lenses: extra.lenses },
-    { onSelect: c => app.setHash(slug(c.name)) });
+  sf = new SciFi(document.getElementById("scifi"),
+    { world, cities, region, kreise, commuters: extra.commuters, lenses: extra.lenses, wonders: extra.wonders, resources: extra.resources,
+      infrastructure: extra.infrastructure, startups: extra.startups, military: extra.military, sources: extra.sources },
+    { app, modals, onSelect: c => app.setHash(slug(c.name)), share: () => app.share(), toCiv: () => setLook("civ") });
   const sw = document.getElementById("look-switch"), brand = document.getElementById("brand");
   let look = "civ";
   const setLook = (next, { save = true } = {}) => {
     if (next === look) return;
     look = next;
+    document.body.dataset.look = next;
     if (next === "scifi") {
       sf.show({ camera: { x: cam.x, y: cam.y, z: cam.z }, city: app.selKind === "city" ? app.sel : null, lensId: app.lenses.active?.id || null });
       sf.switchSlot.append(sw); appEl.hidden = true; app.hideTooltip();
@@ -96,18 +115,22 @@ async function boot() {
       if ((app.lenses.active?.id || null) !== st.lensId) app.lenses.set(st.lensId);
       request();
     }
-    document.body.dataset.look = next;
     sw.querySelectorAll("button").forEach(b => b.setAttribute("aria-pressed", b.dataset.look === next));
     if (save) try { localStorage.setItem("stuttciv-look", next); } catch { /* Speicher gesperrt */ }
   };
+  const stuttgart = cities.find(c => c.capital) || cities[0];
+  app.showWelcome = () => showWelcome(look, {
+    onStart: () => look === "scifi" ? sf.focusCity(stuttgart) : app.openCity(stuttgart),
+  });
   sw.addEventListener("click", e => { const b = e.target.closest("button"); if (b) setLook(b.dataset.look); });
   addEventListener("keydown", e => {
+    if (!document.getElementById("welcome").hidden || !document.getElementById("modal").hidden) return;
     if ((e.key === "t" || e.key === "T") && !e.metaKey && !e.ctrlKey && !e.altKey && !e.target.closest?.("input, textarea")) setLook(look === "civ" ? "scifi" : "civ");
   });
   let saved = null; try { saved = localStorage.getItem("stuttciv-look"); } catch { /* Speicher gesperrt */ }
+  document.body.dataset.look = "civ";
   if (saved === "scifi") setLook("scifi", { save: false });
-  const ld = document.getElementById("loading");
-  ld.classList.add("gone"); setTimeout(() => ld.remove(), 600);
+  setTimeout(reveal, 4000);   // Sicherheitsnetz, falls das Gelände länger braucht
 }
 
 boot().catch(err => {

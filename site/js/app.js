@@ -42,24 +42,24 @@ export class App {
   yields() {
     const r = this.region;
     return [
-      { k: "pop", label: "Einwohner", v: r.population, c: "var(--y-pop)" },
-      { k: "food", label: "Nahrung: Beschäftigte in Land- und Forstwirtschaft", v: r.farm_jobs, c: "var(--y-food)" },
-      { k: "prod", label: "Produktion: Beschäftigte im Produzierenden Gewerbe", v: r.prod_jobs, c: "var(--y-prod)" },
-      { k: "gold", label: "Gold: Bruttoinlandsprodukt", v: r.gdp, c: "var(--y-gold)", eur: true },
-      { k: "sci", label: "Wissenschaft: Studierende", v: r.students, c: "var(--y-sci)", opt: true },
-      { k: "cul", label: "Kultur: Gästeübernachtungen", v: r.overnights, c: "var(--y-cul)", opt: true },
-      { k: "jobs", label: "Arbeitslose 2025 (Jahresdurchschnitt)", v: r.unemployed, c: "var(--parch)", opt: true },
+      { k: "pop", short: "Einwohner", label: "Einwohner", v: r.population, c: "var(--y-pop)" },
+      { k: "food", short: "Landwirtschaft", label: "Nahrung: Beschäftigte in Land- und Forstwirtschaft", v: r.farm_jobs, c: "var(--y-food)" },
+      { k: "prod", short: "Industrie", label: "Produktion: Beschäftigte im Produzierenden Gewerbe", v: r.prod_jobs, c: "var(--y-prod)" },
+      { k: "gold", short: "BIP", label: "Gold: Bruttoinlandsprodukt", v: r.gdp, c: "var(--y-gold)", eur: true },
+      { k: "sci", short: "Studierende", label: "Wissenschaft: Studierende", v: r.students, c: "var(--y-sci)", opt: true },
+      { k: "cul", short: "Übernachtungen", label: "Kultur: Gästeübernachtungen", v: r.overnights, c: "var(--y-cul)", opt: true },
+      { k: "jobs", short: "Arbeitslose", label: "Arbeitslose 2025 (Jahresdurchschnitt)", v: r.unemployed, c: "var(--parch)", opt: true },
     ].filter(y => y.v != null);
   }
   renderTopbar() {
     document.getElementById("brand").addEventListener("click", () => this.openRegion());
     const el = document.getElementById("yields");
-    el.innerHTML = this.yields().map(y => `<button class="yield${y.opt ? " opt" : ""}" data-k="${y.k}" title="${esc(y.label)}" style="color:${y.c}">${icon(y.k)}<span class="v">${y.pct ? fmtPct(y.v) : fmtShort(y.v) + (y.eur ? " €" : "")}</span></button>`).join("");
+    el.innerHTML = this.yields().map(y => `<button class="yield${y.opt ? " opt" : ""}" data-k="${y.k}" title="${esc(y.label)}" style="color:${y.c}">${icon(y.k)}<span class="yv"><span class="v">${y.pct ? fmtPct(y.v) : fmtShort(y.v) + (y.eur ? " €" : "")}</span><small class="yl">${esc(y.short)}</small></span></button>`).join("");
     el.addEventListener("click", e => { const b = e.target.closest(".yield"); if (b) modals.yieldReport(this, b.dataset.k); });
   }
 
   wireTools() {
-    const set = (id, k, fn) => { const b = document.getElementById(id); b.innerHTML = icon(k); b.addEventListener("click", fn); };
+    const set = (id, k, fn) => { const b = document.getElementById(id); b.innerHTML = icon(k) + `<span class="tl">${b.title.replace("Ansicht ", "").replace(/^t/, "T")}</span>`; b.addEventListener("click", fn); };
     set("btn-advisors", "hall", () => modals.advisors(this));
     set("btn-share", "share", () => this.share());
     set("btn-help", "help", () => modals.help(this));

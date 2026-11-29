@@ -16,19 +16,34 @@
 #scifi .sf-cut { clip-path: polygon(0 0, calc(100% - 14px) 0, 100% 14px, 100% 100%, 14px 100%, 0 calc(100% - 14px)) }
 #scifi .lbl { font: 500 10px/1 var(--f-head); letter-spacing: .22em; text-transform: uppercase; color: var(--mute) }
 
-/* Kopfleiste */
-#scifi .sf-top { top: 0; left: 0; right: 0; border-width: 0 0 1px; display: flex; align-items: stretch; overflow-x: auto; scrollbar-width: none;
+/* Kopfleiste: Umschalter | scrollbare Ertragsleiste | Werkzeuge */
+#scifi .sf-top { top: 0; left: 0; right: 0; border-width: 0 0 1px; display: flex; align-items: stretch;
   padding-top: env(safe-area-inset-top, 0px);
   padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)) }
-#scifi .sf-switch-slot { display: flex; align-items: center; padding-right: 16px; border-right: 1px solid var(--edge); flex: none }
-#scifi .sf-top .id { display: flex; flex-direction: column; justify-content: center; padding: 8px 22px 8px 16px; border-right: 1px solid var(--edge); white-space: nowrap }
+#scifi .sf-switch-slot { display: flex; align-items: center; padding-right: 14px; border-right: 1px solid var(--edge); flex: none }
+#scifi .sf-strip { flex: 1; min-width: 0; display: flex; align-items: stretch; overflow-x: auto; scrollbar-width: none }
+#scifi .sf-strip::-webkit-scrollbar { display: none }
+#scifi :where(.sf-top button.id, .sf-top button.res) { all: unset; box-sizing: border-box; cursor: pointer }
+#scifi .sf-top .id { display: flex; flex-direction: column; justify-content: center; padding: 8px 20px 8px 16px; border-right: 1px solid var(--edge); white-space: nowrap }
 #scifi .sf-top .id b { font: 700 18px/1 var(--f-head); letter-spacing: .12em; color: var(--cyan); text-shadow: 0 0 12px rgba(62,240,255,.6) }
 #scifi .sf-top .id span { font: 500 10px/1.6 var(--f-head); letter-spacing: .3em; color: var(--mute) }
 #scifi .res { display: flex; flex-direction: column; justify-content: center; padding: 8px 14px; border-right: 1px solid rgba(62,240,255,.12); white-space: nowrap }
+#scifi button.res:hover, #scifi .sf-top button.id:hover { background: rgba(62,240,255,.07) }
+#scifi button.res:hover .v { text-decoration: underline; text-underline-offset: 3px; text-decoration-color: rgba(62,240,255,.5) }
+#scifi .sf-top button:focus-visible { outline: 1px solid var(--amber); outline-offset: -2px }
 #scifi .res .v { font: 500 16px/1.2 var(--f-mono); color: var(--text); font-variant-numeric: tabular-nums }
 #scifi .res .v small { font-size: 11px; color: var(--mute) }
 #scifi .res.amber .v { color: var(--amber); text-shadow: 0 0 10px rgba(255,176,32,.45) }
-#scifi .res.clock { margin-left: auto; border-right: 0; text-align: right }
+#scifi .res.clock { border-right: 0 }
+#scifi .sf-tools { flex: none; display: flex; align-items: center; gap: 4px; padding-left: 12px; border-left: 1px solid var(--edge) }
+#scifi .sf-tools button { all: unset; box-sizing: border-box; display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 9px; cursor: pointer; color: var(--mute);
+  border: 1px solid rgba(62,240,255,.22); font: 600 11px/1 var(--f-head); letter-spacing: .14em; text-transform: uppercase }
+#scifi .sf-tools button svg { width: 15px; height: 15px; flex: none }
+#scifi .sf-tools button:hover { color: var(--cyan); border-color: var(--cyan); background: rgba(62,240,255,.06) }
+#scifi .sf-tools button:focus-visible { outline: 1px solid var(--amber) }
+#scifi .sf-tools button span { display: none }
+@media (min-width: 1500px) { #scifi .sf-tools button span { display: inline } }
+@media (max-width: 1250px) { #scifi .res.clock { display: none } }
 
 /* Scan-Modi */
 #scifi .sf-scan { left: max(16px, env(safe-area-inset-left, 0px)); top: calc(env(safe-area-inset-top, 0px) + 74px); width: 236px; padding: 12px 0 10px; max-height: calc(100% - 130px); overflow-y: auto }
@@ -44,11 +59,38 @@
 #scifi .sf-legend .bar { height: 8px; margin: 6px 0 4px }
 #scifi .sf-legend .ends { display: flex; justify-content: space-between; color: var(--mute); font-size: 11px }
 #scifi .sf-legend p { margin: 8px 0 0; color: var(--mute); font-size: 11px; line-height: 1.45 }
-#scifi .toggles { margin: 10px 14px 0; display: flex; flex-direction: column; gap: 6px }
-#scifi .toggles label { display: flex; gap: 8px; align-items: center; color: var(--text); font: 500 12px var(--f-head); letter-spacing: .06em; cursor: pointer }
+#scifi .sf-scan h2.sig-h { margin: 14px 14px 6px; padding-top: 12px; border-top: 1px solid rgba(62,240,255,.15) }
+#scifi .sf-all { all: unset; box-sizing: border-box; display: flex; justify-content: space-between; width: calc(100% - 28px); margin: 6px 14px 0; padding: 7px 10px; cursor: pointer;
+  border: 1px dashed rgba(62,240,255,.45); color: var(--cyan); font: 600 12px/1 var(--f-head); letter-spacing: .14em; text-transform: uppercase }
+#scifi .sf-all:hover { background: rgba(62,240,255,.08); border-style: solid }
+#scifi .sf-all:focus-visible { outline: 1px solid var(--amber) }
+#scifi .modes button .sh { display: none }
+#scifi .sf-legend .cats { display: flex; flex-wrap: wrap; gap: 4px 10px; margin-top: 8px; font-size: 11px }
+#scifi .sf-legend .cats i { display: inline-block; width: 9px; height: 9px; margin-right: 5px; vertical-align: -1px }
+#scifi .sf-legend .src { color: var(--cyan-dim) }
+#scifi .toggles { margin: 0 14px; display: flex; flex-direction: column; gap: 7px }
+#scifi .toggles label { display: flex; gap: 8px; align-items: flex-start; color: var(--text); font: 500 12px/1.2 var(--f-head); letter-spacing: .06em; cursor: pointer }
+#scifi .toggles label small { display: block; color: var(--mute); font: 400 10px/1.3 var(--f-mono); letter-spacing: 0 }
 #scifi .toggles input { accent-color: #3ef0ff }
 
 /* Dossier */
+#scifi .sf-dossier .x, #scifi .sf-catalog .x { all: unset; position: absolute; top: 10px; right: 18px; width: 28px; height: 28px; display: grid; place-items: center; cursor: pointer; color: var(--mute); border: 1px solid rgba(62,240,255,.25); font-size: 13px }
+#scifi .sf-dossier .x:hover, #scifi .sf-catalog .x:hover { color: var(--cyan); border-color: var(--cyan) }
+#scifi .sf-dossier .lnk { all: unset; cursor: pointer; color: var(--cyan); text-decoration: underline; text-decoration-color: rgba(62,240,255,.4); text-underline-offset: 2px }
+#scifi .sf-dossier .acts { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 4px }
+#scifi .sf-dossier .acts button, #scifi .sf-dossier .acts a { all: unset; cursor: pointer; padding: 6px 10px; border: 1px solid var(--cyan); color: var(--cyan); font: 600 11px/1 var(--f-head); letter-spacing: .12em; text-transform: uppercase }
+#scifi .sf-dossier .acts button:first-child { background: var(--cyan); color: var(--void) }
+#scifi .sf-dossier .acts :is(button, a):hover { filter: brightness(1.2); box-shadow: 0 0 10px rgba(62,240,255,.4) }
+#scifi .sf-dossier h3 small { font: 400 9px var(--f-mono); letter-spacing: .08em; color: var(--cyan-dim); text-transform: none; order: 2 }
+#scifi .votes > div { display: grid; grid-template-columns: 52px 1fr 52px; gap: 8px; align-items: center; font-size: 11px; margin-bottom: 4px }
+#scifi .votes > div span:last-child { text-align: right; color: var(--text) }
+#scifi .votes .vt { height: 6px; background: rgba(62,240,255,.08); position: relative }
+#scifi .votes .vt i { position: absolute; inset: 0 auto 0 0 }
+#scifi .sites { display: flex; flex-direction: column }
+#scifi .sites button { all: unset; box-sizing: border-box; display: grid; grid-template-columns: 14px 1fr auto; gap: 8px; align-items: center; padding: 5px 0; border-bottom: 1px dashed rgba(62,240,255,.15); cursor: pointer; font-size: 12px; color: var(--text) }
+#scifi .sites button i { width: 7px; height: 7px; transform: rotate(45deg); border: 1.5px solid var(--cyan); justify-self: center }
+#scifi .sites button small { color: var(--mute); font-size: 10px; text-align: right }
+#scifi .sites button:hover { color: var(--cyan) }
 #scifi .sf-dossier { right: max(16px, env(safe-area-inset-right, 0px)); top: calc(env(safe-area-inset-top, 0px) + 74px); width: 320px; max-height: calc(100% - 150px); overflow-y: auto; padding: 14px 16px 16px }
 #scifi .sf-dossier .class { font: 600 10px/1 var(--f-head); letter-spacing: .3em; color: var(--amber) }
 #scifi .sf-dossier h1 { margin: 6px 0 2px; font: 700 26px/1.05 var(--f-head); letter-spacing: .04em; text-transform: uppercase; color: var(--text); text-wrap: balance }
@@ -58,15 +100,51 @@
 #scifi .sf-dossier .big b { display: block; font: 500 17px/1.2 var(--f-mono); color: var(--cyan); font-variant-numeric: tabular-nums }
 #scifi .sf-dossier h3 { margin: 16px 0 8px; font: 600 10px/1 var(--f-head); letter-spacing: .28em; text-transform: uppercase; color: var(--mute); display: flex; gap: 8px; align-items: center }
 #scifi .sf-dossier h3::after { content: ""; flex: 1; height: 1px; background: rgba(62,240,255,.18) }
-#scifi .gauge { display: grid; grid-template-columns: 1fr auto; gap: 2px 10px; margin-bottom: 8px; font-size: 12px }
+#scifi .gauge { all: unset; box-sizing: border-box; width: 100%; cursor: pointer; display: grid; grid-template-columns: 1fr auto; gap: 2px 10px; margin-bottom: 8px; font-size: 12px }
+#scifi .gauge:hover .t { color: var(--cyan) }
+#scifi .gauge:focus-visible { outline: 1px solid var(--amber) }
 #scifi .gauge .t { color: var(--text); font-family: var(--f-head); letter-spacing: .03em }
 #scifi .gauge .n { color: var(--cyan); text-align: right; font-variant-numeric: tabular-nums }
-#scifi .gauge .track { grid-column: 1 / -1; height: 5px; background: repeating-linear-gradient(90deg, rgba(62,240,255,.18) 0 3px, transparent 3px 5px); position: relative }
+#scifi .gauge .track { display: block; grid-column: 1 / -1; height: 5px; background: repeating-linear-gradient(90deg, rgba(62,240,255,.18) 0 3px, transparent 3px 5px); position: relative }
 #scifi .gauge .track i { position: absolute; inset: 0 auto 0 0; background: var(--cyan); box-shadow: 0 0 8px rgba(62,240,255,.7) }
 #scifi .gauge .rk { grid-column: 1 / -1; color: var(--mute); font-size: 10px; letter-spacing: .06em }
 #scifi .cmd { display: flex; justify-content: space-between; gap: 10px; padding: 6px 0; border-bottom: 1px dashed rgba(62,240,255,.15); font-size: 12px }
 #scifi .cmd span:first-child { color: var(--mute) }
 #scifi .cmd span:last-child { text-align: right }
+
+/* Katalog aller Scans */
+#scifi .sf-catalog { z-index: 5; left: calc(max(16px, env(safe-area-inset-left, 0px)) + 246px); top: calc(env(safe-area-inset-top, 0px) + 74px); width: 340px; max-height: calc(100% - 130px); display: flex; flex-direction: column }
+#scifi .sf-catalog[hidden] { display: none }
+#scifi .cat-head { position: relative; padding: 14px 54px 10px 16px; border-bottom: 1px solid rgba(62,240,255,.15) }
+#scifi .cat-head b { display: block; font: 700 15px/1 var(--f-head); letter-spacing: .2em; text-transform: uppercase; color: var(--cyan) }
+#scifi .cat-head span { font-size: 11px; color: var(--mute) }
+#scifi .cat-body { overflow-y: auto; padding: 4px 0 12px }
+#scifi .cat-body h3 { margin: 12px 16px 4px; font: 600 10px/1 var(--f-head); letter-spacing: .28em; text-transform: uppercase; color: var(--amber) }
+#scifi .cat-body button { all: unset; box-sizing: border-box; display: flex; justify-content: space-between; gap: 8px; width: 100%; padding: 6px 16px; cursor: pointer; color: var(--text); font: 500 13px/1.25 var(--f-head) }
+#scifi .cat-body button small { font: 500 9px var(--f-mono); color: var(--cyan-dim); align-self: center }
+#scifi .cat-body button:hover { background: rgba(62,240,255,.07); color: var(--cyan) }
+#scifi .cat-body button[aria-pressed="true"] { background: var(--cyan); color: var(--void) }
+#scifi .cat-body button:focus-visible { outline: 1px solid var(--amber); outline-offset: -1px }
+
+/* Suche */
+#scifi .sf-search { z-index: 6; left: 50%; transform: translateX(-50%); top: calc(env(safe-area-inset-top, 0px) + 70px); width: min(460px, calc(100% - 32px)); padding: 10px }
+#scifi .sf-search label { display: flex; gap: 8px; align-items: center; padding: 6px 8px; border: 1px solid var(--cyan); color: var(--cyan) }
+#scifi .sf-search label svg { width: 16px; height: 16px; flex: none }
+#scifi .sf-search input { all: unset; flex: 1; min-width: 0; font: 500 15px var(--f-mono); color: var(--text) }
+#scifi .sf-search input::placeholder { color: var(--mute) }
+#scifi .sf-search ul { list-style: none; margin: 6px 0 0; padding: 0 }
+#scifi .sf-search li { display: flex; justify-content: space-between; gap: 10px; padding: 7px 8px; cursor: pointer; font: 500 13px var(--f-head); letter-spacing: .04em }
+#scifi .sf-search li small { color: var(--mute); font: 400 10px var(--f-mono); align-self: center }
+#scifi .sf-search li[aria-selected="true"], #scifi .sf-search li:hover { background: rgba(62,240,255,.12); color: var(--cyan) }
+#scifi .sf-search li.none { color: var(--mute); cursor: default }
+
+/* Tooltip und Hinweis */
+#scifi .sf-tip { position: absolute; z-index: 4; pointer-events: none; max-width: 280px; padding: 6px 10px; background: rgba(4,10,18,.92); border: 1px solid var(--edge); border-left: 2px solid var(--amber) }
+#scifi .sf-tip b { display: block; font: 600 13px/1.2 var(--f-head); letter-spacing: .06em; text-transform: uppercase; color: var(--text) }
+#scifi .sf-tip span { font-size: 11px; color: var(--cyan) }
+#scifi .sf-hint { position: absolute; z-index: 4; left: 50%; transform: translateX(-50%); bottom: calc(52px + env(safe-area-inset-bottom, 0px)); padding: 8px 14px;
+  background: rgba(4,10,18,.88); border: 1px solid var(--amber); color: var(--amber); font: 600 11px/1 var(--f-head); letter-spacing: .2em; white-space: nowrap; pointer-events: none; animation: sf-blink 2.4s ease-in-out infinite }
+@keyframes sf-blink { 50% { box-shadow: 0 0 16px rgba(255,176,32,.45) } }
 
 /* Statuszeile */
 #scifi .sf-status { left: 0; right: 0; bottom: 0; border-width: 1px 0 0; display: flex; align-items: center; gap: 18px; height: calc(34px + env(safe-area-inset-bottom, 0px)); padding-bottom: env(safe-area-inset-bottom, 0px);
@@ -78,14 +156,25 @@
 @keyframes sf-tick { to { transform: translateX(-100%) } }
 @media (prefers-reduced-motion: reduce) { #scifi .ticker span { animation: none; padding-left: 0 } }
 @media (max-width: 860px) {
-  #scifi .sf-scan { top: auto; bottom: calc(44px + env(safe-area-inset-bottom, 0px)); width: auto; right: max(16px, env(safe-area-inset-right, 0px)); padding: 8px 0; max-height: none; overflow: visible }
+  #scifi .sf-scan { top: auto; bottom: calc(44px + env(safe-area-inset-bottom, 0px)); width: auto; right: max(16px, env(safe-area-inset-right, 0px)); padding: 8px 0; max-height: none; overflow: visible;
+    display: grid; grid-template-columns: 1fr auto; align-items: center }
   #scifi .sf-scan h2, #scifi .sf-legend p, #scifi .toggles { display: none }
-  #scifi .modes { display: flex; overflow-x: auto }
-  #scifi .modes button { grid-template-columns: auto; width: auto; padding: 6px 10px; white-space: nowrap }
-  #scifi .modes button .nm, #scifi .modes button kbd { display: none }
-  #scifi .sf-dossier { left: max(16px, env(safe-area-inset-left, 0px)); width: auto; max-height: 30%; top: calc(env(safe-area-inset-top, 0px) + 66px) }
+  #scifi .modes { display: flex; overflow-x: auto; scrollbar-width: none; min-width: 0 }
+  #scifi .modes button { grid-template-columns: auto; width: auto; padding: 7px 10px; white-space: nowrap }
+  #scifi .modes button .nm, #scifi .modes button kbd, #scifi .modes button .k { display: none }
+  #scifi .modes button .sh { display: inline }
+  #scifi .sf-all { width: auto; margin: 0 10px 0 6px; padding: 7px 8px }
+  #scifi .sf-legend { grid-column: 1 / -1 }
+  #scifi .sf-catalog { left: max(16px, env(safe-area-inset-left, 0px)); right: max(16px, env(safe-area-inset-right, 0px)); width: auto; top: auto; bottom: calc(44px + env(safe-area-inset-bottom, 0px)); max-height: 62% }
+  #scifi .sf-dossier { left: max(16px, env(safe-area-inset-left, 0px)); width: auto; max-height: 34%; top: calc(env(safe-area-inset-top, 0px) + 58px) }
+  #scifi .sf-dossier h1 { font-size: 21px }
   #scifi .ticker { display: none }
-  #scifi .sf-top .id { display: none }
+  #scifi .sf-top .id, #scifi .res.clock { display: none }
+  #scifi .sf-tools { padding-left: 8px; gap: 3px }
+  #scifi .sf-tools button { padding: 0 7px }
+  #scifi .sf-tools [data-tool="advisors"], #scifi .sf-tools [data-tool="share"] { display: none }
+  #scifi .sf-hint { bottom: calc(150px + env(safe-area-inset-bottom, 0px)); font-size: 10px; letter-spacing: .12em }
+  #scifi .sf-tip { display: none }
 }
 
 /* ── Look-Umschalter (beide Looks) ─────────────────────── */
@@ -109,3 +198,4 @@
   .look-switch button { padding: 0 9px; }
   .look-switch button .nm-long, .look-switch kbd { display: none }
 }
+#scifi .sf-all span { margin-left: 10px }

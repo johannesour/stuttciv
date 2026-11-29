@@ -258,3 +258,51 @@ a { color: var(--gold); }
 .spark svg { width: 100%; height: auto; display: block; }
 .spark { margin-bottom: 4px; }
 .callout span a { color: var(--parch-dim); }
+
+/* ── Erstbesuch: Beschriftungen, Dialoge auf Seitenebene, Willkommenskarte ── */
+.yv { display: inline-flex; flex-direction: column; align-items: flex-start; line-height: 1.05; }
+.yl { display: none; font: 600 10px/1.1 var(--f-body); letter-spacing: .04em; color: var(--parch-dim); }
+@media (min-width: 1180px) { .yl { display: block; } .yields { gap: 18px; } }
+.tool .tl { display: none; }
+@media (min-width: 1320px) {
+  .tool { width: auto; padding: 0 10px; display: inline-flex; gap: 6px; align-items: center; }
+  .tool .tl { display: inline; white-space: nowrap; font-size: 13px; font-weight: 600; color: var(--parch-dim); }
+  .tool:hover .tl { color: var(--parch); }
+}
+body > .modal { position: fixed; z-index: 70; }
+body > .toast { position: fixed; z-index: 75; top: calc(64px + env(safe-area-inset-top, 0px)); }
+
+.welcome { position: fixed; inset: 0; z-index: 80; display: grid; place-items: center; background: rgb(6 8 9 / .62);
+  padding: 20px max(16px, env(safe-area-inset-right, 0px)) 20px max(16px, env(safe-area-inset-left, 0px)); backdrop-filter: blur(2px); }
+.welcome-card { position: relative; font-family: var(--f-body); width: min(560px, 100%); max-height: calc(100vh - 40px); overflow-y: auto; background: var(--slate); color: var(--parch);
+  border: 1px solid var(--gold-deep); border-radius: 12px; box-shadow: 0 20px 60px rgb(0 0 0 / .55); padding: 26px 26px 22px; }
+.welcome-card .eyebrow { font: 700 12px var(--f-body); letter-spacing: .14em; text-transform: uppercase; color: var(--gold); }
+.welcome-card h2 { margin: 6px 0 8px; font: 800 30px/1.05 var(--f-display); text-wrap: balance; }
+.welcome-card .lead { margin: 0 0 18px; color: var(--parch-dim); font-size: 16px; line-height: 1.45; }
+.welcome-card ol { list-style: none; margin: 0 0 20px; padding: 0; display: grid; gap: 12px; }
+.welcome-card li { display: grid; grid-template-columns: 34px 1fr; gap: 12px; align-items: start; }
+.welcome-card li b { display: block; font-size: 16px; }
+.welcome-card li span { color: var(--parch-dim); font-size: 14px; line-height: 1.4; }
+.welcome-card .num { width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; background: var(--slate-2); border: 1px solid var(--gold-deep); color: var(--gold); font: 800 16px var(--f-display); }
+.welcome-card .actions { display: flex; flex-wrap: wrap; gap: 10px; }
+.welcome-card .btn { border: 1px solid var(--gold-deep); background: var(--slate-2); color: var(--parch); border-radius: 8px; padding: 10px 16px; font: 700 15px var(--f-body); cursor: pointer; }
+.welcome-card .btn.primary { background: var(--gold); border-color: var(--gold); color: var(--ink); }
+.welcome-card .btn:hover { filter: brightness(1.08); }
+.welcome-card .close { position: absolute; top: 12px; right: 12px; width: 32px; height: 32px; border: 0; border-radius: 6px; background: transparent; color: var(--parch-dim); font-size: 18px; cursor: pointer; }
+.welcome-card .fine { margin: 16px 0 0; font-size: 12px; color: var(--parch-dim); }
+
+/* Dialoge im Sci-Fi-Look: dieselben Komponenten, andere Token */
+body[data-look="scifi"] .modal, body[data-look="scifi"] .welcome, body[data-look="scifi"] .toast {
+  --ink: #04070c; --slate: #07111b; --slate-2: #0b1a27; --line: rgba(62,240,255,.28); --parch: #d8f6fa; --parch-dim: #7fa4ad;
+  --gold: #3ef0ff; --gold-deep: rgba(62,240,255,.45);
+  --f-display: "Chakra Petch", "Arial Narrow", system-ui, sans-serif; --f-body: "JetBrains Mono", ui-monospace, Menlo, monospace;
+}
+body[data-look="scifi"] .modal-card, body[data-look="scifi"] .welcome-card { border-radius: 0; box-shadow: 0 0 0 1px rgba(62,240,255,.15), 0 0 40px rgba(62,240,255,.12);
+  clip-path: polygon(0 0, calc(100% - 18px) 0, 100% 18px, 100% 100%, 18px 100%, 0 calc(100% - 18px)); }
+body[data-look="scifi"] .welcome-card h2 { text-transform: uppercase; letter-spacing: .04em; }
+body[data-look="scifi"] .welcome-card .num, body[data-look="scifi"] .welcome-card .btn { border-radius: 0; }
+@media (max-width: 720px) {
+  .tools .tool:nth-child(n) { display: grid; }
+  #btn-advisors, #btn-share { display: none !important; }
+}
+@media (max-width: 520px) { #topbar .yields { display: none; } #topbar .spacer { flex: 1; } }

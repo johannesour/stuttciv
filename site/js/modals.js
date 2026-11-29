@@ -34,7 +34,18 @@ export const modals = {
   },
 
   help(app) {
-    open(head("Anleitung", "So liest du die Karte") + `<div class="panel-body">
+    const sf = document.body.dataset.look === "scifi";
+    open(head("Anleitung", sf ? "So liest du den Leitstand" : "So liest du die Karte") + `<div class="panel-body">
+      <p><button type="button" class="chip" id="help-welcome">Kurzeinführung noch einmal zeigen</button></p>
+      ${sf ? `<h3>Sci-Fi-Look</h3>
+      <table class="data"><tbody>
+        <tr><td>Kolonie</td><td>Gemeinde. Leuchtpfeiler mit Name und Einwohnern, Stuttgart als roter „Nexus“.</td></tr>
+        <tr><td>Sektor</td><td>Landkreis bzw. Stadtkreis. Goldene Linien sind Kreisgrenzen, die cyanfarbene Linie die Regionsgrenze.</td></tr>
+        <tr><td>Scan-Modus</td><td>Kennzahl, nach der Säulenhöhe und Farbe gesetzt werden. Tasten 1–8, „Alle Scans“ für alle Linsen.</td></tr>
+        <tr><td>Transitströme</td><td>Pendlerströme ab 1.000 Personen am Tag, als wandernde Lichtpunkte.</td></tr>
+        <tr><td>Signaturen</td><td>Wunder, Ressourcen, Verkehr, Gründerorte und Militär als Rauten.</td></tr>
+        <tr><td>Credits</td><td>Gewerbesteuer. Klick auf einen Wert in der Kopfleiste öffnet den Ertragsbericht.</td></tr>
+      </tbody></table>` : ""}
       <p>Stuttciv zeigt die Region Stuttgart wie ein Rundenstrategiespiel. Jedes Sechseck ist etwa 0,53 km² groß. Gelände, Wälder, Weinberge, Streuobst und Siedlungen stammen aus Satelliten- und OSM-Daten. Jede Zahl stammt aus einer amtlichen oder offenen Quelle.</p>
       <h3>Bedienung</h3>
       <table class="data"><tbody>
@@ -44,6 +55,7 @@ export const modals = {
         <tr><td><kbd>/</kbd></td><td>Suche nach Gemeinden, Kreisen, Wundern, Bahnhöfen</td></tr>
         <tr><td><kbd>Esc</kbd></td><td>Panel schließen</td></tr>
         <tr><td>Doppelklick</td><td>hineinzoomen</td></tr>
+        <tr><td><kbd>T</kbd> oder Schalter oben links</td><td>zwischen Civ- und Sci-Fi-Look wechseln</td></tr>
       </tbody></table>
       <h3>Erträge in der Kopfleiste</h3>
       <p>Nahrung sind Erwerbstätige in Land- und Forstwirtschaft, Produktion die im Produzierenden Gewerbe, Gold ist das Bruttoinlandsprodukt. Ein Klick öffnet den Ertragsbericht.</p>
@@ -51,7 +63,7 @@ export const modals = {
       <p>Linsen färben die Karte nach einer Kennzahl ein: Dichte, Pendler, Einkommen, Wahl, Höhe und mehr. Ebenen blenden Verkehr, Wunder, Ressourcen, Pendlerströme und Militär ein und aus.</p>
       <h3>Banner</h3>
       <p>Die Farbe zeigt den Kreis, die Zahl die Einwohner. Beim Herauszoomen bleiben nur die größeren Orte sichtbar. Der Stern markiert die Landeshauptstadt.</p>
-    </div>`);
+    </div>`, m => m.querySelector("#help-welcome")?.addEventListener("click", () => { modals.close(); app.showWelcome?.(); }));
   },
 
   sources(app) {
