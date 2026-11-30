@@ -78,8 +78,9 @@ async function boot() {
     app.hideTooltip(); request();
   });
   const up = e => {
-    pts.delete(e.pointerId); lastPinch = 0; canvas.classList.remove("dragging");
-    if (!moved && pts.size === 0 && e.type === "pointerup") app.click(e.clientX, e.clientY);
+    const own = pts.delete(e.pointerId); lastPinch = 0; canvas.classList.remove("dragging");
+    // nur Klicks, die auch auf der Karte begonnen haben (nicht z. B. Loslassen nach Klick in der Suchliste)
+    if (own && !moved && pts.size === 0 && e.type === "pointerup") app.click(e.clientX, e.clientY);
   };
   canvas.addEventListener("pointerup", up); canvas.addEventListener("pointercancel", up);
   canvas.addEventListener("pointerleave", () => app.hideTooltip());

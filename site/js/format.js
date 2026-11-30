@@ -14,4 +14,8 @@ export function fmtShort(v) {
 export const fmtPct = (v, d = 1) => v == null ? "–" : fmt(v * 100, d) + " %";
 export const fmtEur = v => v == null ? "–" : fmtShort(v) + " €";
 export const slug = s => s.toLowerCase().replace(/ä/g, "ae").replace(/ö/g, "oe").replace(/ü/g, "ue").replace(/ß/g, "ss").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
-export const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+// Nur http(s)-Links aus Daten zulassen, escaped für Attribute
+export const safeUrl = u => /^https?:\/\//i.test(String(u ?? "").trim()) ? esc(String(u).trim()) : "#";
+// Farben aus Daten (z. B. OSM colour=*) nur als Hex oder einfacher Name
+export const safeColor = (c, fb = "#888") => /^(#[0-9a-f]{3,8}|[a-z]{3,20})$/i.test(String(c ?? "").trim()) ? String(c).trim() : fb;
+export const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);

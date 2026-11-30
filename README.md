@@ -55,6 +55,19 @@ Nicht enthalten, weil nicht maschinenlesbar verfügbar: Ergebnisse der Kommunalw
 
 Jede Datei wird mit URL, Abrufdatum und SHA-256 in `pipeline/sources_registry.json` festgehalten und in der App unter „Quellen“ angezeigt. `pipeline/validate.py` prüft die Plausibilität.
 
+## Tests
+
+```bash
+npm install
+npx playwright install chromium firefox webkit
+npm test            # Unit- und Datentests, danach Frontend-Tests lokal
+npm run test:live   # Frontend- und Sicherheitstests gegen wrs.startup-stuttgart.de
+```
+
+- `tests/unit`: Module (Formatierung, Hexgitter, Kamera, Linsen, S-Bahn-Netz, Sprites) und Integrität von `site/data`
+- `tests/e2e`: Laden, Footer, Erstbesuch, Suche, Deeplinks, Ebenen, Linsen, Hilfe/Quellen, Ziehen, Sci-Fi-Look auf 11 Geräteprofilen (Chrome, Firefox, Safari, iPad, iPhone, Android); Sicherheitstest mit präparierten Daten, Header-Prüfung
+- `pipeline/validate.py`: Plausibilität der Daten
+
 ## Mitmachen
 
 Fehler gefunden, eine Quelle vermisst oder eine Idee für eine neue Linse? Beiträge sind willkommen:

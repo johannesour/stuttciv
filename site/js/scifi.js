@@ -4,6 +4,7 @@ import { formatValue } from "./lenses.js";
 import { icon } from "./icons.js";
 import { sprite, drawSprite, motifOf } from "./sprites.js";
 import { Transit } from "./transit.js";
+import { esc, safeUrl } from "./format.js";
 
 const nf = d => new Intl.NumberFormat("de-DE", { maximumFractionDigits: d, minimumFractionDigits: d });
 const N0 = nf(0).format, N1 = nf(1).format, N2 = nf(2).format;
@@ -40,7 +41,6 @@ const hexToRgb = h => { const n = parseInt(h.slice(1), 16); return [n >> 16, n >
 const RAMPRGB = RAMP.map(hexToRgb), DIVRGB = DIV.map(hexToRgb);
 const rampAt = (stops, t) => { t = clamp(t) * (stops.length - 1); const i = Math.min(stops.length - 2, Math.floor(t)), f = t - i, a = stops[i], b = stops[i + 1]; return [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f, a[2] + (b[2] - a[2]) * f]; };
 const rgb = (c, k = 1, a = 1) => `rgba(${c[0] * k | 0},${c[1] * k | 0},${c[2] * k | 0},${a})`;
-const esc = s => String(s ?? "").replace(/[&<>"]/g, ch => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[ch]);
 const norm = s => s.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
 const PY = (y, h) => y * T - h;
 const SEARCH_ICON = `<svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M13 13l4.5 4.5" stroke="currentColor" stroke-width="2"/></svg>`;
@@ -657,13 +657,13 @@ export class SciFi {
       rows.push(["Betreiber", r.operator || (r.us ? "US-Streitkräfte" : "Bundeswehr")]);
       if (r.area_ha) rows.push(["Fläche", `${N0(r.area_ha)} ha`]);
     } else if (s.kind === "startup") {
-      if (r.website) rows.push(["Website", `<a href="${esc(r.website)}" target="_blank" rel="noopener">${esc(r.website.replace(/^https?:\/\//, ""))}</a>`]);
+      if (r.website) rows.push(["Website", `<a href="${safeUrl(r.website)}" target="_blank" rel="noopener">${esc(r.website.replace(/^https?:\/\//, ""))}</a>`]);
     } else if (s.kind === "airport") rows.push(["Klasse", r.hub === "international" ? "Internationaler Flughafen" : r.hub || "Flughafen"]);
     else if (s.kind === "port") rows.push(["Typ", r.type || "Hafen"]);
     this.openDossier(`<div class="class" style="color:${s.color}">SIGNATUR · ${esc((s.sub || "").toUpperCase())}</div>
       <h1>${esc(s.name)}</h1><div class="sub">${c ? `KOLONIE <button type="button" class="lnk" data-city="${c.id}">${esc(c.name.toUpperCase())}</button>` : ""}</div>
       ${rows.map(([a, b]) => `<div class="cmd"><span>${esc(a)}</span><span>${s.kind === "startup" && a === "Website" ? b : esc(b)}</span></div>`).join("")}
-      <div class="acts">${r.profile ? `<a href="${esc(r.profile)}" target="_blank" rel="noopener">Index-Profil ▸</a>` : ""}${r.wikipedia ? `<a href="${esc(r.wikipedia)}" target="_blank" rel="noopener">Wikipedia ▸</a>` : ""}${r.website && s.kind !== "startup" ? `<a href="${esc(r.website)}" target="_blank" rel="noopener">Website ▸</a>` : ""}</div>`, "site", s);
+      <div class="acts">${r.profile ? `<a href="${safeUrl(r.profile)}" target="_blank" rel="noopener">Index-Profil ▸</a>` : ""}${r.wikipedia ? `<a href="${safeUrl(r.wikipedia)}" target="_blank" rel="noopener">Wikipedia ▸</a>` : ""}${r.website && s.kind !== "startup" ? `<a href="${safeUrl(r.website)}" target="_blank" rel="noopener">Website ▸</a>` : ""}</div>`, "site", s);
   }
   showStop(st) {
     const c = this.cityById.get(st.city), lines = this.transit.linesOf(st);
@@ -835,7 +835,8 @@ export class SciFi {
     cvs.addEventListener("wheel", e => { e.preventDefault(); this.fly = null; this.hideTip(); this.zoomAt(e.clientX, e.clientY, Math.exp(-e.deltaY * (e.ctrlKey ? .01 : .0015))); }, { passive: false });
     cvs.addEventListener("dblclick", e => { const [px, py] = this.toProj(e.clientX, e.clientY); this.flyTo(px, py, Math.min(3, cam.z * 2)); });
     addEventListener("keydown", e => {
-      if (!this.active || document.getElementById("modal")?.hidden === false || document.getElementById("welcome")?.hidden === false) return;
+      if (!this.active || document.getElementById("welcome")?.hidden === false) return;
+      if (document.getElementById("modal")?.hidden === false) { if (e.key === "Escape") this.hooks.modals?.close(); return; }
       if (e.key === "Escape") {
         if (!this.q(".sf-search").hidden) return this.closeSearch();
         if (!this.q(".sf-catalog").hidden) return this.toggleCatalog(false);

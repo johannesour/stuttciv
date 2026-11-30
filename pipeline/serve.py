@@ -1,12 +1,23 @@
-"""Dev-Server ohne Browser-Cache: python3 pipeline/serve.py [port] [ordner, Standard site]"""
-import functools, http.server, sys
+"""Dev-Server ohne Browser-Cache: python3 pipeline/serve.py [port] [ordner, Standard site]
+
+Sendet dieselben Sicherheits-Header wie vercel.json, damit CSP-Fehler schon lokal auffallen."""
+import functools, http.server, json, sys
 from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+try:
+    HEADERS = [(h["key"], h["value"]) for r in json.loads((ROOT / "vercel.json").read_text())["headers"]
+               if r["source"] == "/(.*)" for h in r["headers"] if h["key"] != "Strict-Transport-Security"]
+except Exception:
+    HEADERS = []
 
 class H(http.server.SimpleHTTPRequestHandler):
     def end_headers(self):
         self.send_header("Cache-Control", "no-store")
+        for k, v in HEADERS:
+            self.send_header(k, v.replace("; upgrade-insecure-requests", ""))
         super().end_headers()
 
 port = int(sys.argv[1]) if len(sys.argv) > 1 else 8417
-site = Path(__file__).resolve().parent.parent / (sys.argv[2] if len(sys.argv) > 2 else "site")
+site = ROOT / (sys.argv[2] if len(sys.argv) > 2 else "site")
 http.server.ThreadingHTTPServer(("127.0.0.1", port), functools.partial(H, directory=str(site))).serve_forever()

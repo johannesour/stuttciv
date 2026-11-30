@@ -241,9 +241,11 @@ a { color: var(--gold); }
 
 @media (max-width: 720px) {
   .search { width: 40px; padding: 4px 10px; }
-  .search input, .search kbd { display: none; }
+  .search kbd { display: none; }
+  /* Feld bleibt fokussierbar (Tipp auf die Lupe fokussiert es über das label), ist aber zugeklappt */
+  .search input { flex: 0 0 0; width: 0; opacity: 0; }
   .search:focus-within { position: absolute; left: var(--gutter-l); right: var(--gutter-r); width: auto; z-index: 30; }
-  .search:focus-within input { display: block; }
+  .search:focus-within input { flex: 1; width: auto; opacity: 1; }
   .tools .tool:nth-child(n+3) { display: none; }
   .yield { font-size: 13px; }
   .yield.opt { display: none; }
@@ -314,13 +316,14 @@ body[data-look="scifi"] .welcome-card .num, body[data-look="scifi"] .welcome-car
 /* ── Credits/Footer (beide Looks) ───────────────────── */
 .credits {
   position: fixed; z-index: 15; right: var(--gutter-r); bottom: calc(62px + env(safe-area-inset-bottom, 0px));
-  display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 2px 10px; max-width: min(640px, calc(100vw - 240px));
+  display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 2px 10px; max-width: min(640px, calc(100vw - 250px - var(--gutter-l) - var(--gutter-r)));
   padding: 3px 9px; border-radius: 6px; background: rgb(16 20 22 / .72); backdrop-filter: blur(3px);
   font: 500 11.5px/1.4 var(--f-body); color: var(--parch-dim);
 }
 .credits a { color: var(--parch); text-decoration: none; display: inline-flex; align-items: center; gap: 4px; }
 .credits a:hover { color: var(--gold); text-decoration: underline; }
 .credits svg { width: 12px; height: 12px; }
+.credits .short { display: none; }
 .credits > * + *::before { content: "·"; margin-right: 6px; opacity: .5; }
 body[data-look="scifi"] .credits { z-index: 55; bottom: calc(42px + env(safe-area-inset-bottom, 0px)); background: rgb(4 7 12 / .72); border: 1px solid rgb(62 240 255 / .18);
   font-family: "JetBrains Mono", ui-monospace, monospace; font-size: 10.5px; color: rgb(168 246 255 / .6); }
@@ -328,8 +331,8 @@ body[data-look="scifi"] .credits a { color: #a8f6ff; }
 body[data-look="scifi"] .credits a:hover { color: #3ef0ff; }
 @media (max-width: 720px) {
   .credits { left: var(--gutter-l); right: var(--gutter-r); max-width: none; justify-content: center; bottom: calc(60px + env(safe-area-inset-bottom, 0px)); font-size: 10.5px; }
-  .credits .by, .credits .data { display: none; }
-  .credits > * + *::before { content: none; }
-  .credits { gap: 2px 14px; }
+  .credits .by, .credits .data, .credits .long { display: none; }
+  .credits .short { display: inline; }
+  .credits { flex-wrap: nowrap; white-space: nowrap; }
   #minimap { bottom: calc(92px + env(safe-area-inset-bottom, 0px)); }
 }

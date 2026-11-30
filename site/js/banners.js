@@ -1,6 +1,6 @@
 // Gemeinde-Banner als DOM-Elemente mit Kollisions-LOD
 import { KREIS_COLORS } from "./terrain.js";
-import { fmtShort } from "./format.js";
+import { fmtShort, esc } from "./format.js";
 
 export class Banners {
   constructor(root, cities, cam, onClick) {
@@ -9,7 +9,7 @@ export class Banners {
       const el = document.createElement("button");
       el.className = "banner" + (c.capital ? " capital" : "");
       el.style.setProperty("--kc", KREIS_COLORS[c.kreis]);
-      el.innerHTML = `<span class="pop">${fmtShort(c.population)}</span><span class="name">${c.name.replace(/ am Neckar| an der Fils| an der Rems| im Remstal/, "")}</span>`;
+      el.innerHTML = `<span class="pop">${fmtShort(c.population)}</span><span class="name">${esc(c.name.replace(/ am Neckar| an der Fils| an der Rems| im Remstal/, ""))}</span>`;
       el.title = `${c.name} · ${c.population.toLocaleString("de-DE")} Einwohner`;
       el.addEventListener("click", e => { e.stopPropagation(); onClick(c); });
       root.appendChild(el);

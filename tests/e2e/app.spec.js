@@ -1,0 +1,192 @@
+import { test, expect } from "@playwright/test";
+import { watch, open, isMobile, canvasInk, overlap, freeSpot } from "./helpers.js";
+
+test.describe("Grundfunktion", () => {
+  test("lädt ohne Fehler, ohne fremde Requests, Karte ist gezeichnet", async ({ page, baseURL }) => {
+    const w = watch(page, baseURL);
+    await open(page);
+    await expect(page.locator("#map")).toBeVisible();
+    expect(await canvasInk(page, "#map")).toBeGreaterThan(40);
+    await expect(page.locator("#banners > *").first()).toBeVisible();
+    await page.waitForTimeout(800);
+    expect(w.issues, w.issues.join("\n")).toEqual([]);
+    expect(w.foreign, w.foreign.join("\n")).toEqual([]);
+  });
+
+  test("kein horizontales Scrollen, Topbar und Leiste im Bild", async ({ page }) => {
+    await open(page);
+    const { sw, cw } = await page.evaluate(() => ({ sw: document.documentElement.scrollWidth, cw: document.documentElement.clientWidth }));
+    expect(sw).toBeLessThanOrEqual(cw);
+    const vp = page.viewportSize();
+    for (const sel of ["#topbar", "#lensbar"]) {
+      const b = await page.locator(sel).boundingBox();
+      expect(b, sel).not.toBeNull();
+      expect(b.x).toBeGreaterThanOrEqual(-1); expect(b.x + b.width).toBeLessThanOrEqual(vp.width + 1);
+      expect(b.y).toBeGreaterThanOrEqual(-1); expect(b.y + b.height).toBeLessThanOrEqual(vp.height + 1);
+    }
+  });
+});
+
+test.describe("Footer", () => {
+  for (const look of ["civ", "scifi"]) {
+    test(`sichtbar mit Impressum, GitHub und Lizenz (${look})`, async ({ page }) => {
+      await open(page, { look });
+      const f = page.locator("#credits");
+      await expect(f).toBeVisible();
+      await expect(f.getByRole("link", { name: "Impressum" })).toHaveAttribute("href", "https://startup-stuttgart.de/impressum");
+      await expect(f.getByRole("link", { name: /GitHub/ })).toHaveAttribute("href", "https://github.com/johannesour/stuttciv");
+      await expect(f.getByRole("link", { name: /nicht-kommerziell/ })).toBeVisible();
+      for (const a of await f.locator("a").all()) await expect(a).toHaveAttribute("rel", /noopener/);
+      const fb = await f.boundingBox(), vp = page.viewportSize();
+      expect(fb.x).toBeGreaterThanOrEqual(0); expect(fb.x + fb.width).toBeLessThanOrEqual(vp.width + 1);
+      // darf keine Bedienelemente verdecken
+      const others = look === "civ" ? ["#lensbar", "#minimap"] : ["#scifi .sf-status"];
+      for (const s of others) {
+        const o = page.locator(s);
+        if (await o.isVisible()) expect(overlap(fb, await o.boundingBox()), `Footer überdeckt ${s}`).toBeFalsy();
+      }
+    });
+  }
+});
+
+test.describe("Erstbesuch", () => {
+  test("Willkommen erscheint einmal und lässt sich schließen", async ({ page }) => {
+    await open(page, { welcomed: false });
+    const wl = page.locator("#welcome");
+    await expect(wl).toBeVisible();
+    await wl.locator('[data-a="explore"]').click();
+    await expect(wl).toBeHidden();
+    await page.reload();
+    await expect(page.locator("#loading")).toBeHidden({ timeout: 30_000 });
+    await page.waitForTimeout(800);
+    await expect(wl).toBeHidden();
+  });
+
+  test("„Mit Stuttgart starten“ öffnet den Steckbrief", async ({ page }) => {
+    await open(page, { welcomed: false });
+    await page.locator('#welcome [data-a="start"]').click();
+    await expect(page.locator("#panel")).toBeVisible();
+    await expect(page.locator("#panel")).toContainText("Stuttgart");
+  });
+});
+
+test.describe("Civ-Look", () => {
+  test("Suche findet Esslingen und öffnet den Steckbrief", async ({ page }) => {
+    await open(page);
+    const inp = page.locator("#search-input");
+    // Handy: Lupe antippen klappt das Feld auf
+    if (isMobile(page)) { await page.locator("#topbar .search svg").click(); await expect(inp).toBeFocused(); }
+    await inp.fill("Esslingen");
+    const hit = page.locator("#search-results li", { hasText: "Esslingen am Neckar" }).first();
+    await expect(hit).toBeVisible();
+    await hit.click();
+    // Panel muss nach dem Loslassen offen bleiben (Regression: Klick fiel auf die Karte durch)
+    await page.waitForTimeout(300);
+    await expect(page.locator("#panel")).toBeVisible();
+    await expect(page.locator("#panel h2, #panel h1").first()).toContainText("Esslingen am Neckar");
+    await expect(page).toHaveURL(/#esslingen-am-neckar/);
+  });
+
+  test("Deeplink öffnet Gemeinde, Tabs schalten um, Escape schließt", async ({ page }) => {
+    await open(page, { hash: "#ludwigsburg" });
+    const p = page.locator("#panel");
+    await expect(p).toContainText("Ludwigsburg");
+    const tabs = p.locator('[role="tab"]');
+    const n = await tabs.count();
+    expect(n).toBeGreaterThan(1);
+    await tabs.nth(1).click();
+    await expect(tabs.nth(1)).toHaveAttribute("aria-selected", "true");
+    if (!isMobile(page)) { await page.keyboard.press("Escape"); await expect(p).toBeHidden(); }
+  });
+
+  test("Ebenen schalten, Linse färbt die Karte", async ({ page }) => {
+    await open(page);
+    const chip = page.locator('[data-layer="research"]');
+    await chip.scrollIntoViewIfNeeded();
+    const before = await chip.getAttribute("aria-pressed");
+    await chip.click();
+    await expect(chip).toHaveAttribute("aria-pressed", before === "true" ? "false" : "true");
+    await page.locator("#btn-lenses").scrollIntoViewIfNeeded();
+    await page.locator("#btn-lenses").click();
+    const opt = page.locator('#lens-menu .lens-opt[data-l]:not([data-l=""])').first();
+    await expect(opt).toBeVisible();
+    await opt.click();
+    await expect(page.locator("#legend")).toBeVisible();
+  });
+
+  test("Hilfe und Quellen öffnen und schließen", async ({ page }) => {
+    await open(page);
+    for (const id of ["#btn-help", "#btn-pedia"]) {
+      await page.locator(id).click();
+      const m = page.locator("#modal");
+      await expect(m).toBeVisible();
+      await page.keyboard.press("Escape");
+      await expect(m).toBeHidden();
+    }
+    await page.locator("#btn-pedia").click();
+    await expect(page.locator("#modal")).toContainText("OpenStreetMap");
+    await expect(page.locator("#modal")).toContainText("Weltmarktführer");
+  });
+
+  test("Karte lässt sich ziehen", async ({ page }) => {
+    await open(page);
+    const [cx, cy] = await freeSpot(page);
+    const before = await page.evaluate(() => location.hash);
+    const shot1 = await page.locator("#map").screenshot();
+    await page.mouse.move(cx, cy); await page.mouse.down(); await page.mouse.move(cx + 120, cy + 60, { steps: 6 }); await page.mouse.up();
+    await page.waitForTimeout(400);
+    const shot2 = await page.locator("#map").screenshot();
+    expect(Buffer.compare(shot1, shot2)).not.toBe(0);
+    expect(await page.evaluate(() => location.hash)).toBe(before);
+  });
+});
+
+test.describe("Sci-Fi-Look", () => {
+  test("Umschalten hin und zurück, Karte gezeichnet", async ({ page, baseURL }) => {
+    const w = watch(page, baseURL);
+    await open(page);
+    await page.locator('#look-switch [data-look="scifi"]').click();
+    await expect(page.locator("#scifi")).toBeVisible();
+    await page.waitForTimeout(1200);
+    expect(await canvasInk(page, "#scifi .sf-map")).toBeGreaterThan(20);
+    await expect(page.locator('#look-switch [data-look="scifi"]')).toHaveAttribute("aria-pressed", "true");
+    await page.locator('#look-switch [data-look="civ"]').click();
+    await expect(page.locator("#scifi")).toBeHidden();
+    await expect(page.locator("#map")).toBeVisible();
+    expect(w.issues, w.issues.join("\n")).toEqual([]);
+  });
+
+  test("Suche und Quellen im Sci-Fi-Look", async ({ page }) => {
+    await open(page, { look: "scifi" });
+    await page.locator('#scifi [data-tool="search"]').click();
+    const box = page.locator("#scifi .sf-search");
+    await expect(box).toBeVisible();
+    await box.locator("input").fill("Böblingen");
+    await box.locator("li").first().click();
+    await expect(page.locator("#scifi")).toContainText(/BÖBLINGEN|Böblingen/);
+    await page.locator('#scifi [data-tool="sources"]').click();
+    await expect(page.locator("#modal")).toBeVisible();
+  });
+
+  test("Taste T wechselt den Look (Desktop)", async ({ page }) => {
+    test.skip(isMobile(page), "keine Tastatur");
+    await open(page);
+    await page.locator("#map").click({ position: { x: 5, y: 200 } }).catch(() => {});
+    await page.keyboard.press("t");
+    await expect(page.locator("#scifi")).toBeVisible();
+    await page.keyboard.press("t");
+    await expect(page.locator("#scifi")).toBeHidden();
+  });
+});
+
+test.describe("Barrierearmut", () => {
+  test("alle Buttons und Links haben einen Namen", async ({ page }) => {
+    await open(page);
+    const nameless = await page.evaluate(() => [...document.querySelectorAll("button, a[href]")]
+      .filter(e => e.offsetParent !== null)
+      .filter(e => !(e.textContent.trim() || e.getAttribute("aria-label") || e.getAttribute("title")))
+      .map(e => e.outerHTML.slice(0, 80)));
+    expect(nameless).toEqual([]);
+    await expect(page.locator("html")).toHaveAttribute("lang", "de");
+  });
+});

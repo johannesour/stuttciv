@@ -1,5 +1,5 @@
 // Inhalte der Seitenpanels
-import { fmt, fmtInt, fmtShort, fmtPct, esc } from "./format.js";
+import { fmt, fmtInt, fmtShort, fmtPct, esc, safeUrl } from "./format.js";
 import { icon } from "./icons.js";
 import { KREIS_COLORS } from "./terrain.js";
 
@@ -32,7 +32,7 @@ export function spark(series, color = "var(--gold)", fmtV = fmtShort, unit = "")
     <text x="${P}" y="12" fill="var(--parch-dim)" font-size="11">max. ${fmtV(max)}${unit} (${y[v.indexOf(max)]})</text>
   </svg></div>`;
 }
-const person = (role, p, extra = "") => p?.vacant ? `<div class="callout"><div class="ic">${icon("hall")}</div><div><span>${esc(role)}</span><b>Amt derzeit unbesetzt</b><span>laut Wikipedia${p.wikipedia ? ` · <a href="${p.wikipedia}" target="_blank" rel="noopener">Quelle</a>` : ""}</span></div></div>` : p ? `<div class="callout"><div class="ic">${icon("hall")}</div><div><span>${esc(role)}</span><b>${esc(p.name)}</b><span>${p.party ? esc(p.party) : "Partei nicht angegeben"}${extra}${p.wikipedia ? ` · <a href="${p.wikipedia}" target="_blank" rel="noopener">Quelle</a>` : ""}</span></div></div>` : "";
+const person = (role, p, extra = "") => p?.vacant ? `<div class="callout"><div class="ic">${icon("hall")}</div><div><span>${esc(role)}</span><b>Amt derzeit unbesetzt</b><span>laut Wikipedia${p.wikipedia ? ` · <a href="${safeUrl(p.wikipedia)}" target="_blank" rel="noopener">Quelle</a>` : ""}</span></div></div>` : p ? `<div class="callout"><div class="ic">${icon("hall")}</div><div><span>${esc(role)}</span><b>${esc(p.name)}</b><span>${p.party ? esc(p.party) : "Partei nicht angegeben"}${extra}${p.wikipedia ? ` · <a href="${safeUrl(p.wikipedia)}" target="_blank" rel="noopener">Quelle</a>` : ""}</span></div></div>` : "";
 
 const srcLine = (app, ids) => {
   const s = (app.sources ?? []).filter(x => ids.includes(x.id));
@@ -180,7 +180,7 @@ function mdbBlock(app, wks) {
   if (!wks?.length || !r.mdb) return "";
   return wks.map(w => {
     const ms = r.mdb.filter(m => m.wk === w).sort((a, b) => b.direct - a.direct);
-    return `<section><h3>Wahlkreis ${w} <small>${esc(r.wahlkreise[w] ?? "")}</small></h3><div class="bars">${ms.length ? ms.map(m => `<div class="bar"><a class="lbl" href="${m.url}" target="_blank" rel="noopener">${esc(m.name)}</a><span class="t" style="background:none"><span class="pill ${m.direct ? "gold" : ""}" style="font-size:10px">${m.direct ? "Direktmandat" : "über Liste"}</span></span><span class="n" style="width:auto">${esc((m.fraction ?? "").replace("BÜNDNIS 90/\u00ad", "").replace("BÜNDNIS 90/", ""))}</span></div>`).join("") : "<p>Kein Abgeordneter mit Wahlkreisbezug.</p>"}</div></section>`;
+    return `<section><h3>Wahlkreis ${w} <small>${esc(r.wahlkreise[w] ?? "")}</small></h3><div class="bars">${ms.length ? ms.map(m => `<div class="bar"><a class="lbl" href="${safeUrl(m.url)}" target="_blank" rel="noopener">${esc(m.name)}</a><span class="t" style="background:none"><span class="pill ${m.direct ? "gold" : ""}" style="font-size:10px">${m.direct ? "Direktmandat" : "über Liste"}</span></span><span class="n" style="width:auto">${esc((m.fraction ?? "").replace("BÜNDNIS 90/\u00ad", "").replace("BÜNDNIS 90/", ""))}</span></div>`).join("") : "<p>Kein Abgeordneter mit Wahlkreisbezug.</p>"}</div></section>`;
   }).join("");
 }
 
@@ -276,6 +276,6 @@ export function wonderPanel(app, w) {
     ${k.length ? `<div class="kpis">${k.join("")}</div>` : ""}
     ${c ? `<p>Liegt in <button class="linkish" data-city="${c.id}">${esc(c.name)}</button> (${esc(app.kreise[c.kreis].name)}).</p>` : ""}
     ${rule ? `<section><h3>Warum ein Wunder?</h3><p>${esc(rule.text)}</p></section>` : ""}
-    <section><h3>Mehr</h3><p>${w.wikipedia ? `<a href="${w.wikipedia}" target="_blank" rel="noopener">Wikipedia</a> · ` : ""}<a href="${w.wikidata}" target="_blank" rel="noopener">Wikidata ${w.id}</a></p></section>
+    <section><h3>Mehr</h3><p>${w.wikipedia ? `<a href="${safeUrl(w.wikipedia)}" target="_blank" rel="noopener">Wikipedia</a> · ` : ""}<a href="${safeUrl(w.wikidata)}" target="_blank" rel="noopener">Wikidata ${esc(w.id)}</a></p></section>
     <p class="src">${esc(app.wonders.note)}</p></div>`;
 }
