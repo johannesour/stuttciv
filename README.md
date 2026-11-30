@@ -2,6 +2,8 @@
 
 Die Region Stuttgart als Strategiespiel-Karte, nach dem Vorbild von [usaciv](https://karpathy.ai/usaciv/). Sie zeigt 179 Gemeinden auf einem Hex-Gitter, gebaut ausschließlich aus offenen Daten. Code und Grafik sind eigenständig.
 
+Live: https://wrs.startup-stuttgart.de · Autor: Johannes Ellenberg · [Impressum](https://startup-stuttgart.de/impressum)
+
 ## Aufbau
 
 ```
@@ -46,7 +48,33 @@ Nicht enthalten, weil nicht maschinenlesbar verfügbar: Ergebnisse der Kommunalw
 | Bundeswahlleiterin (BTW 2025) | Zweitstimmen und Wahlbeteiligung je Gemeinde |
 | Copernicus DEM GLO-30 | Höhe, Relief |
 | ESA WorldCover 2021 | Wald, Acker, Grünland, Bebauung |
+| VVS-Netz in OpenStreetMap | S-Bahn- und Stadtbahnlinien, Haltestellen |
+| Weltmarktführer-Index DACH | Weltmarktführer mit Sitz in der Region (nur Fakten, mit Link aufs Profil) |
 | OpenStreetMap (Geofabrik) | Flüsse, Straßen, Schiene, Bahnhöfe, Weinberge, Streuobst, Kraftwerke, Coworking- und Gründerzentren |
 | Wikidata | Fakten zu kuratierten Wundern, Hochschulen und Konzernsitzen |
 
 Jede Datei wird mit URL, Abrufdatum und SHA-256 in `pipeline/sources_registry.json` festgehalten und in der App unter „Quellen“ angezeigt. `pipeline/validate.py` prüft die Plausibilität.
+
+## Mitmachen
+
+Fehler gefunden, eine Quelle vermisst oder eine Idee für eine neue Linse? Beiträge sind willkommen:
+
+- **Issue** anlegen: https://github.com/johannesour/stuttciv/issues, gern mit Gemeinde, Ebene und Quelle.
+- **Pull Request**: Repo forken, Änderung in einem eigenen Branch, kurz beschreiben, was sich ändert und woher die Daten stammen.
+- Neue Daten bitte nur aus offen lizenzierten Quellen und über die Pipeline (`pipeline/`), damit jede Zahl auf URL, Abrufdatum und Prüfsumme zurückgeht. Personenbezogene Angaben nur für öffentliche Amtsträger.
+
+Mit einem Beitrag stimmst du zu, dass er unter den unten genannten Lizenzen veröffentlicht wird.
+
+## Lizenz
+
+Freie Nutzung für nicht-kommerzielle Zwecke, Namensnennung erforderlich.
+
+| Teil | Lizenz |
+|---|---|
+| Quellcode (`site/js`, `site/css`, `pipeline/`) | [PolyForm Noncommercial 1.0.0](LICENSE.md) |
+| Eigene Texte, Illustrationen und Kartengestaltung | [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/deed.de) |
+| Daten in `site/data/` | Lizenzen der jeweiligen Quellen, siehe „Quellen“ in der App |
+
+Die Daten können nicht unter eine Nicht-kommerziell-Klausel gestellt werden: Aus OpenStreetMap abgeleitete Daten stehen unter der [ODbL](https://opendatacommons.org/licenses/odbl/) (© OpenStreetMap-Mitwirkende), Daten des BKG unter [dl-de/by-2-0](https://www.govdata.de/dl-de/by-2-0), Copernicus- und ESA-Daten unter CC BY 4.0. Für kommerzielle Nutzung des Codes oder der Gestaltung bitte beim Autor anfragen.
+
+© 2026 Johannes Ellenberg
