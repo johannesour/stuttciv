@@ -23,6 +23,9 @@
 #scifi .sf-switch-slot { display: flex; align-items: center; padding-right: 14px; border-right: 1px solid var(--edge); flex: none }
 #scifi .sf-strip { flex: 1; min-width: 0; display: flex; align-items: stretch; overflow-x: auto; scrollbar-width: none }
 #scifi .sf-strip::-webkit-scrollbar { display: none }
+#scifi .sf-strip.more-r { -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 48px), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - 48px), transparent) }
+#scifi .sf-strip.more-l { -webkit-mask-image: linear-gradient(90deg, transparent, #000 48px); mask-image: linear-gradient(90deg, transparent, #000 48px) }
+#scifi .sf-strip.more-l.more-r { -webkit-mask-image: linear-gradient(90deg, transparent, #000 48px, #000 calc(100% - 48px), transparent); mask-image: linear-gradient(90deg, transparent, #000 48px, #000 calc(100% - 48px), transparent) }
 #scifi :where(.sf-top button.id, .sf-top button.res) { all: unset; box-sizing: border-box; cursor: pointer }
 #scifi .sf-top .id { display: flex; flex-direction: column; justify-content: center; padding: 8px 20px 8px 16px; border-right: 1px solid var(--edge); white-space: nowrap }
 #scifi .sf-top .id b { font: 700 18px/1 var(--f-head); letter-spacing: .12em; color: var(--cyan); text-shadow: 0 0 12px rgba(62,240,255,.6) }
@@ -142,7 +145,7 @@
 #scifi .sf-tip { position: absolute; z-index: 4; pointer-events: none; max-width: 280px; padding: 6px 10px; background: rgba(4,10,18,.92); border: 1px solid var(--edge); border-left: 2px solid var(--amber) }
 #scifi .sf-tip b { display: block; font: 600 13px/1.2 var(--f-head); letter-spacing: .06em; text-transform: uppercase; color: var(--text) }
 #scifi .sf-tip span { font-size: 11px; color: var(--cyan) }
-#scifi .sf-hint { position: absolute; z-index: 4; left: 50%; transform: translateX(-50%); bottom: calc(52px + env(safe-area-inset-bottom, 0px)); padding: 8px 14px;
+#scifi .sf-hint { position: absolute; z-index: 4; left: 50%; transform: translateX(-50%); bottom: calc(98px + env(safe-area-inset-bottom, 0px)); padding: 8px 14px;
   background: rgba(4,10,18,.88); border: 1px solid var(--amber); color: var(--amber); font: 600 11px/1 var(--f-head); letter-spacing: .2em; white-space: nowrap; pointer-events: none; animation: sf-blink 2.4s ease-in-out infinite }
 @keyframes sf-blink { 50% { box-shadow: 0 0 16px rgba(255,176,32,.45) } }
 

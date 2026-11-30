@@ -762,6 +762,13 @@ export class SciFi {
   // ── Eingabe ────────────────────────────────────────
   bindUi() {
     const root = this.root, h = this.hooks;
+    // Ressourcenleiste: Mausrad scrollt quer, Verlauf zeigt an, dass rechts/links noch mehr kommt
+    const strip = root.querySelector(".sf-strip");
+    if (strip) {
+      const edge = () => { strip.classList.toggle("more-r", strip.scrollLeft + strip.clientWidth < strip.scrollWidth - 2); strip.classList.toggle("more-l", strip.scrollLeft > 2); };
+      strip.addEventListener("wheel", e => { if (Math.abs(e.deltaY) > Math.abs(e.deltaX) && strip.scrollWidth > strip.clientWidth) { strip.scrollLeft += e.deltaY; e.preventDefault(); } }, { passive: false });
+      strip.addEventListener("scroll", edge, { passive: true }); addEventListener("resize", edge); setTimeout(edge, 0); this.stripEdge = edge;
+    }
     root.addEventListener("click", e => {
       const t = e.target;
       const b = t.closest("button, a"); if (!b || !root.contains(b)) return;

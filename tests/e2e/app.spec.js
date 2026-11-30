@@ -27,6 +27,28 @@ test.describe("Grundfunktion", () => {
   });
 });
 
+test.describe("Kopfleiste", () => {
+  for (const look of ["civ", "scifi"]) {
+    test(`alle Bedienelemente vollständig im Bild (${look})`, async ({ page }) => {
+      await open(page, { look });
+      const out = await page.evaluate(look => {
+        const root = look === "civ" ? document.getElementById("topbar") : document.querySelector("#scifi .sf-top") || document.getElementById("scifi");
+        // Elemente in quer scrollbaren Leisten sind per Scrollen erreichbar
+        const inScroller = e => { for (let p = e.parentElement; p && p !== root.parentElement; p = p.parentElement) if (/auto|scroll/.test(getComputedStyle(p).overflowX) && p.scrollWidth > p.clientWidth) return true; return false; };
+        return [...root.querySelectorAll("button, input, a")].filter(e => e.offsetParent && getComputedStyle(e).visibility !== "hidden" && !inScroller(e))
+          .map(e => [e.id || e.dataset.tool || e.dataset.look || e.textContent.trim().slice(0, 12), e.getBoundingClientRect()])
+          .filter(([, r]) => r.width > 2 && r.top < 120 && (r.left < -1 || r.right > innerWidth + 1)).map(([n, r]) => `${n}: ${Math.round(r.left)}–${Math.round(r.right)} / ${innerWidth}`);
+      }, look);
+      expect(out).toEqual([]);
+      if (look === "scifi") {
+        // quer scrollbare Ressourcenleiste: Hinweis-Verlauf, wenn nicht alles passt
+        const st = await page.evaluate(() => { const s = document.querySelector("#scifi .sf-strip"); return { over: s.scrollWidth > s.clientWidth + 2, hint: s.classList.contains("more-r") }; });
+        expect(st.hint).toBe(st.over);
+      }
+    });
+  }
+});
+
 test.describe("Footer", () => {
   for (const look of ["civ", "scifi"]) {
     test(`sichtbar mit Impressum, GitHub und Lizenz (${look})`, async ({ page }) => {
@@ -40,7 +62,8 @@ test.describe("Footer", () => {
       const fb = await f.boundingBox(), vp = page.viewportSize();
       expect(fb.x).toBeGreaterThanOrEqual(0); expect(fb.x + fb.width).toBeLessThanOrEqual(vp.width + 1);
       // darf keine Bedienelemente verdecken
-      const others = look === "civ" ? ["#lensbar", "#minimap"] : ["#scifi .sf-status"];
+      // in Sci-Fi darf der Footer auf schmalen Geräten in der Statuszeile sitzen, aber nicht über deren Text
+      const others = look === "civ" ? ["#lensbar", "#minimap"] : ["#scifi .sf-status .probe", "#scifi .sf-status .ticker", "#scifi .sf-hint", "#scifi .sf-scan"];
       for (const s of others) {
         const o = page.locator(s);
         if (await o.isVisible()) expect(overlap(fb, await o.boundingBox()), `Footer überdeckt ${s}`).toBeFalsy();

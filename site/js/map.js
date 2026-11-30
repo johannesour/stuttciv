@@ -1,6 +1,9 @@
 // Karten-Renderer: gebackene Gelände-Kacheln je Detailstufe + Live-Ebenen.
 import { Terrain, KREIS_COLORS } from "./terrain.js";
 
+// Fläche jenseits des Hexgitters: gleiches Nebelgrau wie das Umland, damit Hochformat-Ansichten nicht abgeschnitten wirken
+const OUTSIDE = "#3b3f41";
+
 const chunkSize = lvl => Math.min(4096, Math.max(192, 512 / lvl));   // Kachelgröße in Weltpixeln (Bitmap ≈ 512 px)
 const LEVELS = [0.125, 0.25, 0.5, 1, 2, 4, 6];
 const MAX_CACHE = 140;
@@ -103,7 +106,7 @@ export class MapRenderer {
     const ctx = cv.getContext("2d");
     const x0 = cx * CH, y0 = cy * CH;
     ctx.scale(lvl, lvl); ctx.translate(-x0, -y0);
-    ctx.fillStyle = "#1f3a4a"; ctx.fillRect(x0, y0, CH, CH);
+    ctx.fillStyle = OUTSIDE; ctx.fillRect(x0, y0, CH, CH);
     const cells = this.g.cellsIn(x0 - 30, y0 - 30, x0 + CH + 30, y0 + CH + 30);
     const detail = lvl <= 0.25 ? 0 : lvl < 1.5 ? 1 : 2;
     this.terrain.drawBase(ctx, cells, detail);
@@ -167,7 +170,7 @@ export class MapRenderer {
   draw(now) {
     const ctx = this.ctx, cam = this.cam, dpr = this.dpr;
     ctx.setTransform(1, 0, 0, 1, 0, 0);
-    ctx.fillStyle = "#101416"; ctx.fillRect(0, 0, this.cv.width, this.cv.height);
+    ctx.fillStyle = OUTSIDE; ctx.fillRect(0, 0, this.cv.width, this.cv.height);
     ctx.setTransform(cam.z * dpr, 0, 0, cam.z * dpr, (cam.vw / 2 - cam.x * cam.z) * dpr, (cam.vh / 2 - cam.y * cam.z) * dpr);
     ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = "high";
     const [vx0, vy0, vx1, vy1] = cam.view();

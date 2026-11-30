@@ -325,6 +325,12 @@ body[data-look="scifi"] .welcome-card .num, body[data-look="scifi"] .welcome-car
 .credits svg { width: 12px; height: 12px; }
 .credits .short { display: none; }
 .credits > * + *::before { content: "·"; margin-right: 6px; opacity: .5; }
+/* Datenzeile immer eigene Zeile, ohne Trennpunkt; Hauptzeile bricht nicht um */
+.credits .data { flex-basis: 100%; text-align: right; }
+.credits .data::before { content: none; }
+.credits { max-width: min(760px, calc(100vw - 250px - var(--gutter-l) - var(--gutter-r))); }
+.credits > a, .credits > .by { white-space: nowrap; }
+@media (max-width: 1100px) { .credits .by { display: none; } .credits .by + a::before { content: none; } }
 body[data-look="scifi"] .credits { z-index: 55; bottom: calc(42px + env(safe-area-inset-bottom, 0px)); background: rgb(4 7 12 / .72); border: 1px solid rgb(62 240 255 / .18);
   font-family: "JetBrains Mono", ui-monospace, monospace; font-size: 10.5px; color: rgb(168 246 255 / .6); }
 body[data-look="scifi"] .credits a { color: #a8f6ff; }
@@ -336,3 +342,22 @@ body[data-look="scifi"] .credits a:hover { color: #3ef0ff; }
   .credits { flex-wrap: nowrap; white-space: nowrap; }
   #minimap { bottom: calc(92px + env(safe-area-inset-bottom, 0px)); }
 }
+
+/* ── Sehr schmale Handys (z. B. iPhone SE 1. Gen., 320 px) ── */
+@media (max-width: 380px) {
+  #topbar { gap: 6px; }
+  .look-switch button { padding: 0 8px; gap: 4px; }
+  .look-switch button svg { width: 13px; height: 13px; }
+  .tools { gap: 4px; }
+}
+
+/* Sci-Fi: links Scan-Panel freihalten; auf schmalen Bildschirmen sitzt der Footer in der Statuszeile */
+body[data-look="scifi"] .credits { max-width: min(760px, calc(100vw - 290px)); }
+@media (max-width: 860px) {
+  body[data-look="scifi"] .credits { left: auto; right: max(12px, env(safe-area-inset-right, 0px)); bottom: env(safe-area-inset-bottom, 0px); height: 34px; max-width: none;
+    padding: 0; border: 0; background: none; backdrop-filter: none; flex-wrap: nowrap; white-space: nowrap; }
+  body[data-look="scifi"] .credits .by, body[data-look="scifi"] .credits .data, body[data-look="scifi"] .credits .long { display: none; }
+  body[data-look="scifi"] .credits .short { display: inline; }
+  body[data-look="scifi"] #scifi .sf-status .ticker { display: none; }
+}
+@media (max-width: 520px) { body[data-look="scifi"] #scifi .sf-status .probe { display: none; } }
