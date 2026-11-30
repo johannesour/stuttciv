@@ -22,14 +22,14 @@ export function spark(series, color = "var(--gold)", fmtV = fmtShort, unit = "")
   const max = Math.max(...v), min = Math.min(0, ...v), sx = i => P + i * (W - 2 * P) / (v.length - 1), sy = x => H - P - (x - min) / (max - min || 1) * (H - 2 * P);
   const pts = v.map((x, i) => `${sx(i).toFixed(1)},${sy(x).toFixed(1)}`).join(" ");
   const last = v.length - 1;
-  return `<div class="spark"><svg viewBox="0 0 ${W} ${H + 16}" role="img" aria-label="Verlauf ${y[0]} bis ${y[last]}">
+  return `<div class="spark"><svg viewBox="0 0 ${W} ${H + 20}" role="img" aria-label="Verlauf ${y[0]} bis ${y[last]}">
     <line x1="${P}" x2="${W - P}" y1="${sy(min)}" y2="${sy(min)}" stroke="var(--line)"/>
     <polygon points="${sx(0)},${sy(min)} ${pts} ${sx(last)},${sy(min)}" fill="${color}" opacity=".15"/>
     <polyline points="${pts}" fill="none" stroke="${color}" stroke-width="2"/>
     <circle cx="${sx(last)}" cy="${sy(v[last])}" r="3.5" fill="${color}"/>
-    <text x="${P}" y="${H + 13}" fill="var(--parch-dim)" font-size="11">${y[0]}</text>
-    <text x="${W - P}" y="${H + 13}" fill="var(--parch-dim)" font-size="11" text-anchor="end">${y[last]}: ${fmtV(v[last])}${unit}</text>
-    <text x="${P}" y="12" fill="var(--parch-dim)" font-size="11">max. ${fmtV(max)}${unit} (${y[v.indexOf(max)]})</text>
+    <text x="${P}" y="${H + 17}" fill="var(--parch-dim)" font-size="13">${y[0]}</text>
+    <text x="${W - P}" y="${H + 17}" fill="var(--parch-dim)" font-size="13" text-anchor="end">${y[last]}: ${fmtV(v[last])}${unit}</text>
+    <text x="${P}" y="13" fill="var(--parch-dim)" font-size="13">max. ${fmtV(max)}${unit} (${y[v.indexOf(max)]})</text>
   </svg></div>`;
 }
 const person = (role, p, extra = "") => p?.vacant ? `<div class="callout"><div class="ic">${icon("hall")}</div><div><span>${esc(role)}</span><b>Amt derzeit unbesetzt</b><span>laut Wikipedia${p.wikipedia ? ` · <a href="${safeUrl(p.wikipedia)}" target="_blank" rel="noopener">Quelle</a>` : ""}</span></div></div>` : p ? `<div class="callout"><div class="ic">${icon("hall")}</div><div><span>${esc(role)}</span><b>${esc(p.name)}</b><span>${p.party ? esc(p.party) : "Partei nicht angegeben"}${extra}${p.wikipedia ? ` · <a href="${safeUrl(p.wikipedia)}" target="_blank" rel="noopener">Quelle</a>` : ""}</span></div></div>` : "";
@@ -180,7 +180,7 @@ function mdbBlock(app, wks) {
   if (!wks?.length || !r.mdb) return "";
   return wks.map(w => {
     const ms = r.mdb.filter(m => m.wk === w).sort((a, b) => b.direct - a.direct);
-    return `<section><h3>Wahlkreis ${w} <small>${esc(r.wahlkreise[w] ?? "")}</small></h3><div class="bars">${ms.length ? ms.map(m => `<div class="bar"><a class="lbl" href="${safeUrl(m.url)}" target="_blank" rel="noopener">${esc(m.name)}</a><span class="t" style="background:none"><span class="pill ${m.direct ? "gold" : ""}" style="font-size:10px">${m.direct ? "Direktmandat" : "über Liste"}</span></span><span class="n" style="width:auto">${esc((m.fraction ?? "").replace("BÜNDNIS 90/\u00ad", "").replace("BÜNDNIS 90/", ""))}</span></div>`).join("") : "<p>Kein Abgeordneter mit Wahlkreisbezug.</p>"}</div></section>`;
+    return `<section><h3>Wahlkreis ${w} <small>${esc(r.wahlkreise[w] ?? "")}</small></h3>${ms.length ? `<div class="mdbs">${ms.map(m => `<div><a href="${safeUrl(m.url)}" target="_blank" rel="noopener">${esc(m.name)}</a><span class="tag"><span class="pill ${m.direct ? "gold" : ""}">${m.direct ? "Direktmandat" : "über Liste"}</span></span><span class="party">${esc((m.fraction ?? "").replace("BÜNDNIS 90/\u00ad", "").replace("BÜNDNIS 90/", "").replace(/^DIE GRÜNEN$/, "Grüne"))}</span></div>`).join("")}</div>` : "<p>Kein Abgeordneter mit Wahlkreisbezug.</p>"}</section>`;
   }).join("");
 }
 

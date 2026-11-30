@@ -69,7 +69,35 @@ test.describe("Footer", () => {
         if (await o.isVisible()) expect(overlap(fb, await o.boundingBox()), `Footer überdeckt ${s}`).toBeFalsy();
       }
     });
+
+    test(`überdeckt das Info-Panel nicht (${look})`, async ({ page }) => {
+      await open(page, { look, hash: "#ludwigsburg" });
+      const p = page.locator(look === "civ" ? ".panel" : "#scifi .sf-dossier");
+      await expect(p).toBeVisible();
+      const fb = await page.locator("#credits").boundingBox();
+      // Handy quer: Panel nutzt die volle Höhe, der Footer wird solange ausgeblendet
+      if (look === "civ" && page.viewportSize().height <= 520) {
+        await expect(page.locator("#credits"), "Footer weicht dem Panel aus").toBeHidden();
+      } else expect(overlap(fb, await p.boundingBox()), "Footer überdeckt das Panel").toBeFalsy();
+    });
   }
+});
+
+test.describe("Info-Panel Lesbarkeit", () => {
+  test("Schrift ≥ 12 px, Abgeordnete vollständig sichtbar", async ({ page }) => {
+    await open(page, { hash: "#ludwigsburg" });
+    await page.locator(".tabs button", { hasText: "Politik" }).click();
+    const small = await page.evaluate(() => [...document.querySelectorAll(".panel-body *")]
+      .filter(e => e.offsetParent && [...e.childNodes].some(n => n.nodeType === 3 && n.textContent.trim()))
+      .filter(e => parseFloat(getComputedStyle(e).fontSize) < 12).map(e => e.textContent.trim().slice(0, 30)));
+    expect(small, "zu kleine Schrift").toEqual([]);
+    const pills = page.locator(".mdbs .pill");
+    expect(await pills.count()).toBeGreaterThan(0);
+    for (const pl of await pills.all()) {
+      const clipped = await pl.evaluate(e => { const r = e.getBoundingClientRect(), q = e.parentElement.getBoundingClientRect(); return r.top < q.top - 1 || r.bottom > q.bottom + 1; });
+      expect(clipped).toBeFalsy();
+    }
+  });
 });
 
 test.describe("Erstbesuch", () => {
