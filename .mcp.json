@@ -1,0 +1,10 @@
+{
+  "mcpServers": {
+    "ckan": {
+      "type": "stdio",
+      "command": "npx",
+      "args": ["@aborruso/ckan-mcp-server@latest"],
+      "env": {}
+    }
+  }
+}
