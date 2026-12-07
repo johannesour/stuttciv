@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="de"
+  data-composition-variables='[
+    {"id":"color-ground","type":"color","label":"Hintergrund","default":"#101416"},
+    {"id":"color-ink","type":"color","label":"Text","default":"#efe6cf"},
+    {"id":"color-accent","type":"color","label":"Akzent (Stuttgarter Gelb)","default":"#e8b923"}
+  ]'>
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=1920, height=1080" />
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3.15.0/dist/gsap.min.js"></script>
+    <style>
+      * { margin: 0; padding: 0; box-sizing: border-box; }
+      html, body { margin: 0; width: 1920px; height: 1080px; overflow: hidden; background: var(--color-ground); }
+      #root { width: 100%; height: 100%; position: relative; }
+      .shot { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; object-fit: cover; }
+    </style>
+  </head>
+  <body>
+    <div id="root" data-composition-id="main" data-start="0" data-duration="32.5" data-width="1920" data-height="1080">
+      <!-- Aufnahmen der Live-Seite (capture/shoot.mjs). Jede Szene blendet 0,4 s über die vorige. -->
+      <img id="f-title" class="clip shot" src="assets/stills/title.jpg" data-start="0" data-duration="3.4" data-track-index="0" style="z-index:1" />
+      <img id="f-terrain" class="clip shot" src="assets/stills/terrain.jpg" data-start="3" data-duration="3.9" data-track-index="1" style="z-index:2" />
+      <img id="f-cities" class="clip shot" src="assets/stills/cities.jpg" data-start="6.5" data-duration="3.9" data-track-index="0" style="z-index:3" />
+      <img id="f-lens-density" class="clip shot" src="assets/stills/lens-density.jpg" data-start="10" data-duration="1.6" data-track-index="1" style="z-index:4" />
+      <img id="f-lens-rent" class="clip shot" src="assets/stills/lens-rent.jpg" data-start="11.4" data-duration="1.6" data-track-index="0" style="z-index:5" />
+      <img id="f-lens-vineyard" class="clip shot" src="assets/stills/lens-vineyard.jpg" data-start="12.8" data-duration="1.8" data-track-index="1" style="z-index:6" />
+      <img id="f-layers" class="clip shot" src="assets/stills/layers.jpg" data-start="14.2" data-duration="4.6" data-track-index="0" style="z-index:7" />
+      <img id="f-town" class="clip shot" src="assets/stills/town.jpg" data-start="18.4" data-duration="3.9" data-track-index="1" style="z-index:8" />
+      <img id="f-commuters" class="clip shot" src="assets/stills/commuters.jpg" data-start="21.9" data-duration="3.9" data-track-index="0" style="z-index:9" />
+      <img id="f-scifi" class="clip shot" src="assets/stills/scifi.jpg" data-start="25.4" data-duration="3.4" data-track-index="1" style="z-index:10" />
+      <img id="f-end" class="clip shot" src="assets/stills/end.jpg" data-start="28.4" data-duration="4.1" data-track-index="0" style="z-index:11" />
+
+      <!-- Einblendungen -->
+      <div id="card-title" data-composition-id="card-title" data-composition-src="compositions/card-title.html" data-start="0" data-duration="3" data-track-index="2" data-track-kind="graphics" data-width="1920" data-height="1080" style="z-index:20"></div>
+      <div id="cap-terrain" data-composition-id="cap-terrain" data-composition-src="compositions/cap-terrain.html" data-start="3.3" data-duration="3.2" data-track-index="2" data-track-kind="graphics" data-width="1920" data-height="1080" style="z-index:20"></div>
+      <div id="cap-cities" data-composition-id="cap-cities" data-composition-src="compositions/cap-cities.html" data-start="6.9" data-duration="3.1" data-track-index="2" data-track-kind="graphics" data-width="1920" data-height="1080" style="z-index:20"></div>
+      <div id="cap-lenses" data-composition-id="cap-lenses" data-composition-src="compositions/cap-lenses.html" data-start="10.3" data-duration="3.9" data-track-index="2" data-track-kind="graphics" data-width="1920" data-height="1080" style="z-index:20"></div>
+      <div id="badges" data-composition-id="badges" data-composition-src="compositions/badges.html" data-start="14.2" data-duration="4.2" data-track-index="2" data-track-kind="graphics" data-width="1920" data-height="1080" style="z-index:20"></div>
+      <div id="cap-town" data-composition-id="cap-town" data-composition-src="compositions/cap-town.html" data-start="18.8" data-duration="3.1" data-track-index="2" data-track-kind="graphics" data-width="1920" data-height="1080" style="z-index:20"></div>
+      <div id="cap-commuters" data-composition-id="cap-commuters" data-composition-src="compositions/cap-commuters.html" data-start="22.3" data-duration="3.1" data-track-index="2" data-track-kind="graphics" data-width="1920" data-height="1080" style="z-index:20"></div>
+      <div id="cap-scifi" data-composition-id="cap-scifi" data-composition-src="compositions/cap-scifi.html" data-start="25.7" data-duration="2.7" data-track-index="2" data-track-kind="graphics" data-width="1920" data-height="1080" style="z-index:20"></div>
+      <div id="card-end" data-composition-id="card-end" data-composition-src="compositions/card-end.html" data-start="28.7" data-duration="3.8" data-track-index="2" data-track-kind="graphics" data-width="1920" data-height="1080" style="z-index:20"></div>
+    </div>
+    <script>
+      const tl = gsap.timeline({ paused: true });
+      // Überblendungen: jede neue Aufnahme blendet 0,4 s ein (die vorige läuft darunter weiter)
+      const dissolve = { "f-terrain": 3, "f-cities": 6.5, "f-lens-density": 10, "f-layers": 14.2, "f-town": 18.4, "f-commuters": 21.9, "f-scifi": 25.4, "f-end": 28.4 };
+      for (const [id, t] of Object.entries(dissolve)) tl.fromTo(`#${id}`, { opacity: 0 }, { opacity: 1, duration: 0.4, ease: "power1.inOut" }, t);
+      // Einblendungen gehen kurz vor dem Schnitt
+      const out = { "card-title": 2.65, "cap-terrain": 6.15, "cap-cities": 9.65, "cap-lenses": 13.85, "badges": 18.05, "cap-town": 21.55, "cap-commuters": 25.05, "cap-scifi": 28.05 };
+      for (const [id, t] of Object.entries(out)) tl.fromTo(`#${id}`, { opacity: 1 }, { opacity: 0, duration: 0.3, ease: "power1.in" }, t);
+      window.__timelines["main"] = tl;
+    </script>
+  </body>
+</html>

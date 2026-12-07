@@ -1,0 +1,41 @@
+<template>
+  <style>
+    @font-face { font-family: "Alegreya SC"; font-weight: 800; src: url("assets/fonts/AlegreyaSC-800-latin.woff2") format("woff2"); }
+    @font-face { font-family: "Alegreya Sans"; font-weight: 500; src: url("assets/fonts/AlegreyaSans-500-latin.woff2") format("woff2"); }
+    @font-face { font-family: "Alegreya Sans"; font-weight: 700; src: url("assets/fonts/AlegreyaSans-700-latin.woff2") format("woff2"); }
+    @font-face { font-family: "Chakra Petch"; font-weight: 700; src: url("assets/fonts/ChakraPetch-700-latin.woff2") format("woff2"); }
+    @font-face { font-family: "JetBrains Mono"; font-weight: 500; src: url("assets/fonts/JetBrainsMono-500-latin.woff2") format("woff2"); }
+    #root { position: absolute; inset: 0; }
+    #scifi-scrim { position: absolute; left: 260px; bottom: 0; width: 1500px; height: 620px;
+      background: radial-gradient(ellipse 75% 85% at 18% 100%, rgba(10, 13, 15, 0.86) 0%, rgba(10, 13, 15, 0.62) 45%, rgba(10, 13, 15, 0) 100%); }
+    #scifi-box { position: absolute; left: 640px; bottom: 96px; width: 1400px; }
+    #scifi-eyebrow { display: flex; align-items: center; gap: 16px; font: 700 28px/1 "Alegreya Sans", sans-serif;
+      letter-spacing: 0.22em; text-transform: uppercase; color: var(--accent); }
+    #scifi-rule { display: block; width: 52px; height: 3px; background: var(--accent); transform-origin: left center; }
+    #scifi-head { margin-top: 16px; font: 800 72px/1.05 var(--headfont), serif; color: #efe6cf;
+      text-shadow: 0 3px 20px rgba(0, 0, 0, 0.55); }
+    #scifi-sub { margin-top: 14px; font: 700 40px/1.2 "Alegreya Sans", sans-serif; color: #ffffff;
+      text-shadow: 0 2px 12px rgba(0, 0, 0, 0.6); }
+    #scifi-src { margin-top: 16px; font: 500 28px/1.3 "Alegreya Sans", sans-serif; color: #d6cdb6; }
+  </style>
+  <div id="root" data-composition-id="cap-scifi" data-width="1920" data-height="1080"
+    data-composition-variables='[{"id": "eyebrow", "type": "string", "label": "Kategorie", "default": "Taste T"}, {"id": "head", "type": "string", "label": "Überschrift", "default": "Derselbe Datensatz als Sci-Fi"}, {"id": "sub", "type": "string", "label": "Unterzeile", "default": "Ein Tastendruck: Holo-Leitstand"}, {"id": "src", "type": "string", "label": "Quelle", "default": "Gleiche Daten, zweiter Look"}, {"id": "accent", "type": "color", "label": "Akzent", "default": "#3ef0ff"}, {"id": "headfont", "type": "string", "label": "Schrift Überschrift", "default": "Chakra Petch"}]'>
+    <div id="scifi-scrim"></div>
+    <div id="scifi-box">
+      <div id="scifi-eyebrow"><span id="scifi-rule"></span><span id="scifi-eyebrow-t" data-var-text="eyebrow">Taste T</span></div>
+      <div id="scifi-head" data-var-text="head">Derselbe Datensatz als Sci-Fi</div>
+      <div id="scifi-sub" data-var-text="sub">Ein Tastendruck: Holo-Leitstand</div>
+      <div id="scifi-src" data-var-text="src">Gleiche Daten, zweiter Look</div>
+    </div>
+  </div>
+  <script>
+    const tl = gsap.timeline({ paused: true });
+    tl.fromTo("#scifi-scrim", { opacity: 0 }, { opacity: 1, duration: 0.4, ease: "power1.out" }, 0)
+      .fromTo("#scifi-rule", { scaleX: 0 }, { scaleX: 1, duration: 0.35, ease: "power3.out" }, 0.1)
+      .fromTo("#scifi-eyebrow-t", { opacity: 0, x: -16 }, { opacity: 1, x: 0, duration: 0.35, ease: "power3.out" }, 0.18)
+      .fromTo("#scifi-head", { clipPath: "inset(-20% 100% -20% 0)", x: -10 }, { clipPath: "inset(-20% 0% -20% 0)", x: 0, duration: 0.55, ease: "power3.out" }, 0.26)
+      .fromTo("#scifi-sub", { opacity: 0, y: 14 }, { opacity: 1, y: 0, duration: 0.4, ease: "power2.out" }, 0.62)
+      .fromTo("#scifi-src", { opacity: 0 }, { opacity: 1, duration: 0.4, ease: "power1.out" }, 0.86);
+    window.__timelines["cap-scifi"] = tl;
+  </script>
+</template>

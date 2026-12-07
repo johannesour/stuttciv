@@ -8,3 +8,16 @@ __pycache__/
 node_modules/
 test-results/
 playwright-report/
+
+# Trailer: Caches, Renderings und große Rohclips (lokal neu erzeugbar)
+trailer/.hyperframes/
+trailer/.thumbnails/
+trailer/.transcode-cache/
+trailer/.waveform-cache/
+trailer/.media/
+trailer/renders/
+trailer/renders.log
+trailer/assets/clips/
+trailer/boards/review/
+trailer/boards/stills/
+trailer/capture/frames/

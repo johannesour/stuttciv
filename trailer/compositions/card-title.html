@@ -1,0 +1,35 @@
+<template>
+  <style>
+    @font-face { font-family: "Alegreya SC"; font-weight: 800; src: url("assets/fonts/AlegreyaSC-800-latin.woff2") format("woff2"); }
+    @font-face { font-family: "Alegreya Sans"; font-weight: 400; font-style: italic; src: url("assets/fonts/AlegreyaSans-400i-latin.woff2") format("woff2"); }
+    @font-face { font-family: "Alegreya Sans"; font-weight: 700; src: url("assets/fonts/AlegreyaSans-700-latin.woff2") format("woff2"); }
+    #root { position: absolute; inset: 0; }
+    #card-title-dim { position: absolute; inset: 0; background: radial-gradient(ellipse 60% 55% at 50% 50%, rgba(10, 13, 15, 0.78) 0%, rgba(10, 13, 15, 0.55) 55%, rgba(10, 13, 15, 0.35) 100%); }
+    #card-title-stack { position: absolute; left: 0; right: 0; top: 50%; transform: translateY(-50%); display: flex; flex-direction: column; align-items: center; text-align: center; }
+    #card-title-mark { width: 132px; height: 132px; border-radius: 50%; background: #e8b923; display: grid; place-items: center;
+      box-shadow: 0 0 0 5px #101416, 0 0 0 8px #9c7a12, 0 10px 40px rgba(0, 0, 0, 0.6); }
+    #card-title-mark img { width: 132px; height: 132px; display: block; }
+    #card-title-name { margin-top: 40px; font: 800 150px/1 "Alegreya SC", serif; letter-spacing: 0.06em; color: #e8b923;
+      text-shadow: 0 4px 0 #6d5410, 0 8px 40px rgba(0, 0, 0, 0.7); }
+    #card-title-tag { margin-top: 22px; font: italic 400 50px/1.2 "Alegreya Sans", serif; color: #efe6cf; text-shadow: 0 2px 16px rgba(0, 0, 0, 0.7); }
+    .card-title-line { margin-top: 18px; font: 700 38px/1.25 "Alegreya Sans", sans-serif; color: #efe6cf; text-shadow: 0 2px 14px rgba(0, 0, 0, 0.7); }
+    .card-title-url { margin-top: 26px; font-size: 52px; color: #e8b923; letter-spacing: 0.02em; }
+  </style>
+  <div id="root" data-composition-id="card-title" data-width="1920" data-height="1080"
+    data-composition-variables='[{"id":"name","type":"string","label":"Name","default":"Region Stuttgart"},{"id":"tag","type":"string","label":"Unterzeile","default":"als Strategiespiel – gebaut aus offenen Daten"}]'>
+    <div id="card-title-dim"></div>
+    <div id="card-title-stack">
+      <div id="card-title-mark"><img src="assets/emblem.svg" alt="" /></div>
+      <div id="card-title-name" data-var-text="name">Region Stuttgart</div>
+      <div id="card-title-tag" data-var-text="tag">als Strategiespiel – gebaut aus offenen Daten</div>
+    </div>
+  </div>
+  <script>
+    const tl = gsap.timeline({ paused: true });
+    tl.fromTo("#card-title-dim", { opacity: 0 }, { opacity: 1, duration: 0.5, ease: "power1.out" }, 0)
+      .fromTo("#card-title-mark", { opacity: 0, scale: 0.6, rotation: -20 }, { opacity: 1, scale: 1, rotation: 0, duration: 0.7, ease: "back.out(1.6)" }, 0.15)
+      .fromTo("#card-title-name", { opacity: 0, scale: 1.12 }, { opacity: 1, scale: 1, duration: 0.9, ease: "power3.out" }, 0.4)
+      .fromTo("#card-title-tag", { opacity: 0, y: 14 }, { opacity: 1, y: 0, duration: 0.5, ease: "power2.out" }, 0.95);
+    window.__timelines["card-title"] = tl;
+  </script>
+</template>
