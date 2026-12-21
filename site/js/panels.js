@@ -81,6 +81,7 @@ export function cityPanel(app, c, cur) {
   if (c.capital) pill.push(`<span class="pill gold">Landeshauptstadt</span>`);
   else if (k.seat === c.id) pill.push(`<span class="pill gold">Kreisstadt</span>`);
   if (c.type === "Stadt") pill.push(`<span class="pill">Stadt</span>`);
+  if (c.central) pill.push(`<span class="pill" title="${esc(c.central_partner ? `Doppelzentrum ${c.central_partner}` : "Zentraler Ort laut Regional- bzw. Landesentwicklungsplan")}">${esc(c.central)}</span>`);
   if (c.profile) pill.push(`<span class="pill" title="Branchenschwerpunkt der Arbeitsplätze">${esc(c.profile)}</span>`);
   if (daypop > 1.15) pill.push(`<span class="pill red">Arbeitsort</span>`); else if (daypop && daypop < 0.8) pill.push(`<span class="pill">Wohnort</span>`);
 
@@ -96,7 +97,7 @@ export function cityPanel(app, c, cur) {
     ${wonders.length ? `<section><h3>Wunder &amp; Sitze <small>${wonders.length}</small></h3><div class="bars">${wonders.map(x => `<button class="linkish" data-wonder="${x.id}" style="text-align:left">${esc(x.name)} <span class="src">· ${esc(x.kind_label)}</span></button>`).join("")}</div></section>` : ""}
     ${res.length ? `<section><h3>Ressourcen</h3><div class="chips-row">${res.map(r => `<span class="pill">${esc(app.layers.resTypes.get(r.type)?.name ?? r.type)}${r.value ? " · " + fmt(r.value, r.value < 10 ? 1 : 0) + " " + r.unit : ""}</span>`).join("")}</div></section>` : ""}
     <section><button class="chip" data-cityview>${icon("map")} Stadtansicht öffnen</button></section>
-    ${srcLine(app, ["gv_isys", "ba_gemband", "pendleratlas"])}`;
+    ${srcLine(app, ["gv_isys", "ba_gemband", "pendleratlas", ...(c.central ? [c.central_level <= 2 ? "lep_bw" : "regionalplan"] : [])])}`;
 
   const empRes = c.emp_res;
   const people = `

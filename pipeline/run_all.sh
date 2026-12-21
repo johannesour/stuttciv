@@ -28,6 +28,8 @@ uv run python build_research.py
 uv run python build_startups.py
 uv run python fetch_mastr.py
 uv run python build_energy.py
+uv run python fetch_regionalplan.py
+uv run python build_regionalplan.py
 uv run python build_cities.py
 uv run python build_lenses.py
 uv run python build_districts.py

@@ -152,6 +152,13 @@ if any(c.get("profile") for c in cities):
     L.append(lens("profile", "work", "Wirtschaftsprofil", [PROFILES.index(c["profile"]) if c.get("profile") else None for c in cities], "", "cat",
                   "Branchenschwerpunkt der Arbeitsplätze: Ein Bereich zählt als Schwerpunkt, wenn sein Anteil mindestens 1,2-mal so hoch ist wie in der Region (Standortquotient). Werkbank = Produzierendes Gewerbe.",
                   "svb_bw", ramp=["#e08a3c", "#5aa9e6", "#b07ce8", "#8a8f96"], categories=PROFILES, domain=[0, 3]))
+CENTRAL = ["Oberzentrum", "Mittelzentrum", "Unterzentrum", "Kleinzentrum", "kein zentraler Ort"]
+if any(c.get("central") for c in cities):
+    L.append(lens("central", "people", "Zentrale Orte", [CENTRAL.index(c.get("central") or CENTRAL[-1]) for c in cities], "", "cat",
+                  "Zentralitätsstufe laut Raumordnung: Wo sich Versorgung, Behörden, Schulen und Handel für das Umland bündeln sollen. "
+                  "Unter- und Kleinzentren legt der Regionalplan Stuttgart fest, Ober- und Mittelzentren der Landesentwicklungsplan 2002. "
+                  "Doppelzentren wie Böblingen/Sindelfingen teilen sich eine Funktion.",
+                  "regionalplan", ramp=["#f2d14b", "#e8873a", "#5ea7a0", "#3f6f8f", "#2a2f3a"], categories=CENTRAL, domain=[0, len(CENTRAL) - 1]))
 for l in L:
     if l["id"] in ("growth", "taxchange"):   # divergierend um 0
         m = max(abs(l["domain"][0]), abs(l["domain"][1]))

@@ -41,6 +41,8 @@ Nicht enthalten, weil nicht maschinenlesbar verfügbar: Ergebnisse der Kommunalw
 | Zensus 2022, Gitterdaten 100 m | Alter, Miete, Wohneigentum, Leerstand, Religion, Heizenergie je Hex |
 | Statistisches Landesamt BW, Bericht A VI 5 (30.06.2024) | Arbeitsplätze nach Wirtschaftsbereichen, Teilzeit, Auszubildende je Gemeinde |
 | Regionaldatenbank (GENESIS) | Bevölkerung 2025, Gewerbesteuer 2016–2024, Einkommensteueranteil, Flächennutzung, Arbeitslose, Übernachtungen, Studierende, Insolvenzen, Gewerbeanzeigen, Niederlassungen, Industrie |
+| Regionalplan Stuttgart, XPlanung (Geoportal Raumordnung BW) | Unter- und Kleinzentren |
+| Landesentwicklungsplan BW 2002 | Oberzentrum und Mittelzentren |
 | Marktstammdatenregister (Bundesnetzagentur) | Solaranlagen, Speicher, Windkraft und Großanlagen je Gemeinde |
 | Wikipedia (Infoboxen) | Bürgermeister und Landräte |
 | abgeordnetenwatch.de, Bundeswahlleiterin | Bundestagsabgeordnete je Wahlkreis |

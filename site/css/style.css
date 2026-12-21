@@ -339,6 +339,10 @@ body[data-look="scifi"] .welcome-card .num, body[data-look="scifi"] .welcome-car
 .credits .data::before { content: none; }
 .credits { max-width: min(760px, calc(100vw - 250px - var(--gutter-l) - var(--gutter-r))); }
 .credits > a, .credits > .by { white-space: nowrap; }
+/* Offene Legende (Civ) nicht überdecken: Footer bleibt rechts neben Minikarte + Legende */
+@media (min-width: 721px) {
+  body:not([data-look="scifi"]):has(#legend:not([hidden])) .credits { max-width: min(760px, calc(100vw - 536px - var(--gutter-l) - var(--gutter-r))); }
+}
 @media (max-width: 1100px) { .credits .by { display: none; } .credits .by + a::before { content: none; } }
 body[data-look="scifi"] .credits { z-index: 55; bottom: calc(42px + env(safe-area-inset-bottom, 0px)); background: rgb(4 7 12 / .72); border: 1px solid rgb(62 240 255 / .18);
   font-family: "JetBrains Mono", ui-monospace, monospace; font-size: 10.5px; color: rgb(168 246 255 / .6); }

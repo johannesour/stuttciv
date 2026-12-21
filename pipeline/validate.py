@@ -38,6 +38,14 @@ for l in lenses["lenses"]:
     ok(l["domain"][0] < l["domain"][1], f"Linse {l['id']}: leerer Wertebereich")
     ok(l["source"] in src_ids, f"Linse {l['id']}: Quelle {l['source']} fehlt in sources.json")
 
+# Zentrale Orte (Regionalplan + LEP)
+cen = {}
+for c in cities:
+    if c.get("central"):
+        cen[c["central"]] = cen.get(c["central"], 0) + 1
+ok(cen == {"Oberzentrum": 1, "Mittelzentrum": 18, "Unterzentrum": 12, "Kleinzentrum": 30}, f"Zentrale Orte: {cen}")
+ok(st.get("central") == "Oberzentrum", "Stuttgart ist kein Oberzentrum")
+
 # Quellen
 for s_ in sources:
     for f in s_["files"]:

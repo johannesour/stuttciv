@@ -628,5 +628,43 @@
    "Weltmarktführer"
   ],
   "vintage": "abgerufen 2026-11-29"
+ },
+ "regionalplan": {
+  "files": [
+   {
+    "file": "regionalplan_stuttgart_xplan.zip",
+    "url": "https://www.geoportal-raumordnung-bw.de/store/data/buckets/org/2/94ee2a7a-ea57-4bfd-bdc1-271512a2c339/zip",
+    "retrieved": "2026-12-21",
+    "sha256": "993353a3e9ac852e12ef38e5dcba5d472bc1b5e68793bd937e7de6157eaa19e5",
+    "bytes": 6315068
+   }
+  ],
+  "title": "Regionalplan Stuttgart, XPlanung-Datensatz (XPlanGML 6.0)",
+  "publisher": "© Daten aus dem Geoportal Raumordnung Baden-Württemberg, Stand 07.05.2026 (Verband Region Stuttgart)",
+  "homepage": "https://ckan.govdata.de/dataset/xplanung-datensatz-regionalplan-stuttgart",
+  "license": "Datenlizenz Deutschland – Namensnennung – 2.0",
+  "used_for": [
+   "Unterzentren und Kleinzentren"
+  ],
+  "vintage": "Stand 07.05.2026"
+ },
+ "lep_bw": {
+  "files": [
+   {
+    "file": "zentrale_orte_lep.csv",
+    "url": "https://www.region-stuttgart.org/de/bereiche-aufgaben/regionalplanung/regionalplan/",
+    "retrieved": "2026-12-21",
+    "sha256": "8c51fdd15fc606fc88a29dbdd3120c17f52bcb778f4da8b9f889a894f55db050",
+    "bytes": 753
+   }
+  ],
+  "title": "Landesentwicklungsplan Baden-Württemberg 2002: Ober- und Mittelzentren (nachrichtlich im Regionalplan Stuttgart)",
+  "publisher": "Land Baden-Württemberg, Landesentwicklungsplan 2002",
+  "homepage": "https://www.region-stuttgart.org/de/bereiche-aufgaben/regionalplanung/regionalplan/",
+  "license": "Amtliches Werk (§ 5 UrhG), gemeinfrei",
+  "used_for": [
+   "Oberzentrum und Mittelzentren"
+  ],
+  "vintage": "LEP 2002"
  }
 }
