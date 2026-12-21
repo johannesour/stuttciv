@@ -130,6 +130,12 @@ export class SciFi {
     this.active = false; this.raf = 0; this.lastRender = 0; this.built = false;
     this.sig = Object.fromEntries(SIGNALS.map(s => [s.id, s.on]));
     this.transit = data.transit ? new Transit(data.transit) : null;
+    // Auswahl und Linse kommen aus dem gemeinsamen Store (Adresszeile, Civ-Ansicht)
+    hooks.store?.subscribe((st, { changed, meta }) => {
+      if (!this.active || meta.source === "scifi") return;
+      if (changed.has("lens")) this.setMode(st.lens || "topo");
+      if (changed.has("sel")) this.applySel(st.sel);
+    });
   }
 
   q(s) { return this.root.querySelector(s); }
@@ -149,7 +155,8 @@ export class SciFi {
 
   // ── Öffentliche Schnittstelle ──────────────────────
   get switchSlot() { if (!this.built) this.build(); return this.q(".sf-switch-slot"); }
-  async show({ camera, city, lensId } = {}) {
+  async show({ camera } = {}) {
+    const st = this.hooks.store?.get() ?? {}, lensId = st.lens;
     if (!this.built) this.build();
     this.root.hidden = false; this.active = true;
     this.resize();
@@ -158,16 +165,26 @@ export class SciFi {
     this.off.dirty = true;
     this.clock = setInterval(() => this.tick(), 1000); this.tick();
     if (!this.raf) this.raf = requestAnimationFrame(t => this.frame(t));
-    if (city) this.showDossier(city, false); else this.closeDossier();
+    this.applySel(st.sel);
     if ((lensId || "topo") !== this.mode) await this.setMode(lensId || "topo", false);
-    if (!city && !this.hinted) { this.hinted = true; const h = this.q(".sf-hint"); h.hidden = false; setTimeout(() => { h.hidden = true; }, 6000); }
+    if (!st.sel && !this.hinted) { this.hinted = true; const h = this.q(".sf-hint"); h.hidden = false; setTimeout(() => { h.hidden = true; }, 6000); }
   }
   hide() {
     this.active = false; this.root.hidden = true; this.closeSearch(); this.hideTip();
     cancelAnimationFrame(this.raf); this.raf = 0; clearInterval(this.clock);
-    return { camera: { x: this.cam.x, y: this.cam.y / T, z: this.cam.z }, city: this.selKind === "city" ? this.sel : null, lensId: this.mode === "topo" ? null : this.mode };
+    return { camera: { x: this.cam.x, y: this.cam.y / T, z: this.cam.z } };
   }
   onResize() { if (!this.active) return; this.resize(); this.off.dirty = true; }
+  // Auswahl aus dem Store anzeigen (ohne Rückmeldung an den Store)
+  applySel(sel) {
+    if (!this.built) return;
+    const site = sel?.kind === "wonder" ? this.sites.find(s => s.kind === "wonder" && s.ref.id === sel.id) : null;
+    if (sel?.kind === "city" && this.cityById.get(sel.id)) this.showDossier(this.cityById.get(sel.id), false);
+    else if (sel?.kind === "kreis" && this.kreise[sel.id]) this.showSector(sel.id);
+    else if (sel?.kind === "region") this.showRegion();
+    else if (site) this.showSite(site);
+    else this.closeDossier();
+  }
   focusCity(c) { this.flyTo(c.x, PY(c.y, this.H[c.cell] || 0), Math.max(this.cam.z, 1.1)); this.showDossier(c); }
 
   // ── Linsen ─────────────────────────────────────────
@@ -564,7 +581,7 @@ export class SciFi {
     this.off.dirty = true;
     this.renderModes();
     this.setLegend(); if (this.selKind === "city") this.showDossier(this.sel, false);
-    this.hooks.onLens?.(this.lens?.id ?? null);
+    this.hooks.store?.set({ lens: this.lens?.id ?? null }, { source: "scifi" });
   }
   setLegend() {
     const el = this.q(".sf-legend");
@@ -599,10 +616,19 @@ export class SciFi {
     el.hidden = false; el.scrollTop = 0;
     this.sel = obj; this.selKind = kind;
     this.q(".sf-hint").hidden = true;
+    const sel = kind === "city" ? { kind: "city", id: obj.id }
+      : kind === "sector" ? { kind: "kreis", id: this.kreise.indexOf(obj) }
+      : kind === "region" ? { kind: "region", id: null }
+      : kind === "site" && obj.kind === "wonder" ? { kind: "wonder", id: obj.ref.id }
+      : null;   // Haltestellen und sonstige Signaturen haben (noch) keine Adresse
+    this.hooks.store?.set({ sel }, { source: "scifi" });
   }
-  closeDossier() { const el = this.q(".sf-dossier"); el.hidden = true; el.innerHTML = ""; this.sel = null; this.selKind = null; }
+  closeDossier(notify = false) {
+    const el = this.q(".sf-dossier"); el.hidden = true; el.innerHTML = ""; this.sel = null; this.selKind = null;
+    if (notify) this.hooks.store?.set({ sel: null }, { source: "scifi" });
+  }
   sectorName(k) { return this.kreise[k]?.name || this.W.kreise?.[k]?.name || ""; }
-  showDossier(c, notify = true) {
+  showDossier(c) {
     if (!c) return;
     const i = this.cities.indexOf(c), kreis = this.sectorName(c.kreis);
     const gauges = ["density", "taxpower", "income", "solarpower", "industry", "jobs", "growth"].map(id => {
@@ -636,7 +662,6 @@ export class SciFi {
       </svg>
       <div class="cmd" style="border:0"><span>${ts.years.at(-1)}</span><span style="color:#ffb020">${N1(vals.at(-1) / 1e6)} Mio. €</span></div>` : ""}
       ${sites.length ? `<h3>Signaturen in der Kolonie</h3><div class="sites">${sites.slice(0, 12).map(s => `<button type="button" data-site="${this.sites.indexOf(s)}"><i style="border-color:${s.color}"></i>${esc(s.name)}<small>${esc(s.sub || "")}</small></button>`).join("")}</div>` : ""}`, "city", c);
-    if (notify) this.hooks.onSelect?.(c);
   }
   showSite(s) {
     const r = s.ref, c = this.cityById.get(s.city), rows = [];
@@ -772,7 +797,7 @@ export class SciFi {
     root.addEventListener("click", e => {
       const t = e.target;
       const b = t.closest("button, a"); if (!b || !root.contains(b)) return;
-      if (b.matches(".sf-dossier .x")) return this.closeDossier();
+      if (b.matches(".sf-dossier .x")) return this.closeDossier(true);
       if (b.dataset.tool) {
         const k = b.dataset.tool;
         if (k === "search") return this.openSearch();
@@ -847,7 +872,7 @@ export class SciFi {
       if (e.key === "Escape") {
         if (!this.q(".sf-search").hidden) return this.closeSearch();
         if (!this.q(".sf-catalog").hidden) return this.toggleCatalog(false);
-        return this.closeDossier();
+        return this.closeDossier(true);
       }
       if (e.target.closest?.("input, textarea")) return;
       if (e.key === "/") { e.preventDefault(); return this.openSearch(); }

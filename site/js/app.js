@@ -6,6 +6,8 @@ import { Lenses } from "./lenses.js";
 import { Layers } from "./layers.js";
 import { modals } from "./modals.js";
 import { CityView } from "./cityview.js";
+import { sameSel } from "./core/store.js";
+import { bindUrl } from "./core/urlstate.js";
 
 export class App {
   constructor(d) {
@@ -13,7 +15,8 @@ export class App {
     this.lensData = d.lenses; delete this.lenses;
     this.byId = new Map(this.cities.map(c => [c.id, c]));
     this.bySlug = new Map(this.cities.map(c => [slug(c.name), c]));
-    this.sel = null; this.selPath = null; this.hoverCell = -1;
+    this.sel = null; this.selKind = null; this.selPath = null; this.hoverCell = -1;
+    this.shown = null;   // Auswahl, die das Civ-Panel gerade zeigt
     this.animating = false;
     this.panel = document.getElementById("panel");
     this.tip = document.getElementById("tooltip");
@@ -29,13 +32,24 @@ export class App {
     this.renderTopbar();
     this.wireTools();
     this.wireSearch();
-    addEventListener("hashchange", () => this.fromHash());
+    this.store.subscribe((s, ev) => this.onState(s, ev));
+    this.url = bindUrl(this.store, { encode: sel => this.selToken(sel), decode: t => this.selFromToken(t) });
     addEventListener("keydown", e => {
       if (document.body.dataset.look === "scifi") return;
       if (e.key === "Escape") { if (!document.getElementById("modal").hidden) modals.close(); else this.closePanel(); }
       if (e.key === "/" && document.activeElement.tagName !== "INPUT") { e.preventDefault(); document.getElementById("search-input").focus(); }
     });
-    this.fromHash();
+    this.url.applyCurrent();
+  }
+
+  // ── Zustand → Ansicht ──────────────────────────────
+  onState(s, { changed, meta }) {
+    if (s.look !== "civ") return;   // Sci-Fi zeichnet seine Auswahl selbst
+    if (changed.has("sel") || changed.has("look")) this.renderSel(s.sel, changed.has("look") ? { fly: false } : meta);
+  }
+  select(sel, opts = {}) {
+    if (sameSel(sel, this.store.get().sel)) this.renderSel(sel, opts);   // erneut gewählt: trotzdem hinfliegen
+    else this.store.set({ sel }, opts);
   }
 
   // ── Topbar ─────────────────────────────────────────
@@ -168,15 +182,35 @@ export class App {
     this.panel.querySelectorAll("[data-cityview]").forEach(a => a.addEventListener("click", () => this.cityview.open(this.sel)));
     onMount?.(this.panel);
   }
-  closePanel() {
-    this.panel.hidden = true; this.sel = null; this.selPath = null;
+  closePanel() { this.store.set({ sel: null }); }
+  openCity(c, opts) { if (c) this.select({ kind: "city", id: c.id }, opts); }
+  openKreis(k) { if (this.kreise[k]) this.select({ kind: "kreis", id: k }); }
+  openWonder(w) { if (w) this.select({ kind: "wonder", id: w.id }); }
+  openRegion() { this.select({ kind: "region", id: null }); }
+
+  renderSel(sel, opts = {}) {
+    this.shown = sel;
+    if (!sel) return this.hidePanel();
+    const obj = this.resolveSel(sel);
+    if (!obj) return this.store.set({ sel: null }, { history: "replace" });
+    ({ city: () => this.showCity(obj, opts), kreis: () => this.showKreis(sel.id), wonder: () => this.showWonder(obj), region: () => this.showRegion() })[sel.kind]();
+  }
+  resolveSel(sel) {
+    switch (sel.kind) {
+      case "city": return this.byId.get(sel.id) ?? null;
+      case "kreis": return this.kreise[sel.id] ?? null;
+      case "wonder": return this.wonders?.wonders.find(w => w.id === sel.id) ?? null;
+      case "region": return this.region;
+      default: return null;
+    }
+  }
+  hidePanel() {
+    this.panel.hidden = true; this.sel = null; this.selKind = null; this.selPath = null;
     this.banners?.setActive(null);
     if (this.cityview.active) this.cityview.close();
-    if (location.hash) history.replaceState(null, "", location.pathname + location.search);
     this.request();
   }
-  openCity(c, { fly = true, tab } = {}) {
-    if (!c) return;
+  showCity(c, { fly = true, tab } = {}) {
     this.sel = c; this.selKind = "city";
     this.selPath = this.map.outline(c.cells);
     this.banners.setActive(c.id);
@@ -188,10 +222,9 @@ export class App {
       this.cam.flyTo(c.x + dx, c.y + dy, z);
     }
     this.showPanel(cityPanel(this, c, tab || this.lastTab));
-    this.setHash(slug(c.name));
     this.request();
   }
-  openKreis(k) {
+  showKreis(k) {
     const kr = this.kreise[k];
     const cells = []; this.world.owner.forEach((o, i) => { if (o === k) cells.push(i); });
     this.sel = kr; this.selKind = "kreis"; this.selPath = this.map.outline(cells);
@@ -199,38 +232,40 @@ export class App {
     this.cam.flyTo(x / cells.length + (innerWidth > 720 ? 200 / 0.3 : 0), y / cells.length, 0.3);
     this.banners.setActive(null);
     this.showPanel(kreisPanel(this, k));
-    this.setHash("kreis-" + kr.short.toLowerCase());
     this.request();
   }
-  openWonder(w) {
-    if (!w) return;
-    const c = this.byId.get(w.city);
+  showWonder(w) {
     this.sel = w; this.selKind = "wonder";
     this.selPath = this.map.outline([w.cell]);
     this.banners.setActive(null);
     this.cam.flyTo(w.x + (innerWidth > 720 ? 200 / 1.8 : 0), w.y, 1.8);
     this.showPanel(wonderPanel(this, w));
-    this.setHash("wunder-" + slug(w.short));
     this.request();
   }
-  openRegion() {
-    this.sel = null; this.selPath = null; this.banners.setActive(null);
+  showRegion() {
+    this.sel = null; this.selKind = "region"; this.selPath = null; this.banners.setActive(null);
     this.cam.flyTo(this.world.width / 2 + (innerWidth > 720 ? 160 / this.cam.minZ : 0), this.world.height / 2, this.cam.minZ * 1.05);
     this.showPanel(regionPanel(this));
-    this.setHash("region");
     this.request();
   }
 
-  // ── Hash (nur einfache #namen) ─────────────────────
-  setHash(h) { if (location.hash.slice(1) !== h) history.replaceState(null, "", "#" + h); }
-  fromHash() {
-    const h = decodeURIComponent(location.hash.slice(1));
-    if (!h) return;
-    if (h === "region") return this.openRegion();
-    if (h.startsWith("kreis-")) { const k = this.kreise.findIndex(k => k.short.toLowerCase() === h.slice(6)); if (k >= 0) return this.openKreis(k); }
-    if (h.startsWith("wunder-")) { const w = this.wonders?.wonders.find(w => slug(w.short) === h.slice(7)); if (w) return this.openWonder(w); }
-    if (h.startsWith("linse-")) return this.lenses.set(h.slice(6));
-    const c = this.bySlug.get(h); if (c) this.openCity(c);
+  // ── Auswahl ⇄ URL-Token ────────────────────────────
+  selToken(sel) {
+    const o = this.resolveSel(sel); if (!o) return null;
+    switch (sel.kind) {
+      case "city": return slug(o.name);
+      case "kreis": return "kreis-" + o.short.toLowerCase();
+      case "wonder": return "wunder-" + slug(o.short);
+      case "region": return "region";
+    }
+    return null;
+  }
+  selFromToken(t) {
+    if (t === "region") return { kind: "region", id: null };
+    if (t.startsWith("kreis-")) { const k = this.kreise.findIndex(k => k.short.toLowerCase() === t.slice(6)); if (k >= 0) return { kind: "kreis", id: k }; }
+    if (t.startsWith("wunder-")) { const w = this.wonders?.wonders.find(w => slug(w.short) === t.slice(7)); if (w) return { kind: "wonder", id: w.id }; }
+    const c = this.bySlug.get(t);
+    return c ? { kind: "city", id: c.id } : null;
   }
   share() {
     const url = location.href;

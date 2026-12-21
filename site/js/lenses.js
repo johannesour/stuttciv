@@ -32,6 +32,7 @@ export class Lenses {
     this.menu = document.getElementById("lens-menu");
     this.legend = document.getElementById("legend");
     this.renderBar();
+    app.store.subscribe((st, { changed }) => { if (changed.has("lens")) this.apply(st.lens); });
   }
 
   renderBar() {
@@ -59,12 +60,18 @@ export class Lenses {
     this.menu.onclick = e => { const b = e.target.closest("[data-l]"); if (b) { this.set(b.dataset.l || null); this.toggleMenu(false); } };
   }
 
-  async set(id) {
+  // Linse wählen: nur den Zustand ändern, apply() folgt über den Store
+  set(id) { this.app.store.set({ lens: id || null }); }
+
+  async apply(id) {
+    const store = this.app.store;
     const l = id ? this.byId.get(id) : null;
+    if (id && !l) return store.set({ lens: null }, { history: "replace" });   // unbekannte Linse (alter Link)
     if (l && !l.values && l.file) {
       try { l.values = await fetch(`data/${l.file}`).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); }); }
-      catch (e) { console.error(`Linse ${l.id} konnte nicht geladen werden`, e); return; }
+      catch (e) { console.error(`Linse ${l.id} konnte nicht geladen werden`, e); if (store.get().lens === id) store.set({ lens: this.active?.id ?? null }, { history: "replace" }); return; }
     }
+    if (store.get().lens !== (id || null)) return;   // inzwischen eine andere Linse gewählt
     this.active = l || null;
     document.querySelectorAll("#lens-quick .chip").forEach(b => b.setAttribute("aria-pressed", (b.dataset.l || null) === (l?.id ?? null)));
     this.cache = null;

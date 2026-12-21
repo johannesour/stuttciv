@@ -6,7 +6,7 @@ import { Banners } from "./banners.js";
 import { Minimap } from "./minimap.js";
 import { App } from "./app.js";
 import { SciFi } from "./scifi.js";
-import { slug } from "./format.js";
+import { createStore } from "./core/store.js";
 import { modals } from "./modals.js";
 import { showWelcome, seenWelcome } from "./welcome.js";
 
@@ -33,12 +33,14 @@ async function boot() {
   };
   cam.fit(1.0); fitRegion();
 
-  const app = new App({ world, cities, kreise, region, grid, cam, map, ...extra });
+  let saved = null; try { saved = localStorage.getItem("stuttciv-look"); } catch { /* Speicher gesperrt */ }
+  const store = createStore({ look: "civ", lens: null, sel: null, layers: null });
+  const app = new App({ world, cities, kreise, region, grid, cam, map, store, ...extra });
   const banners = new Banners(document.getElementById("banners"), cities, cam, c => app.openCity(c));
   const mini = new Minimap(document.getElementById("minimap"), world, grid, map.terrain, cam);
   mini.setBorders({ region: map.borderRegion, kreis: map.borderKreis });
   app.banners = banners; app.minimap = mini;
-  window.__stuttciv = { app, map, cam, grid, world };
+  window.__stuttciv = { app, map, cam, grid, world, store };
 
   let raf = 0, ready = false;
   const ld = document.getElementById("loading");
@@ -98,37 +100,36 @@ async function boot() {
   sf = new SciFi(document.getElementById("scifi"),
     { world, cities, region, kreise, commuters: extra.commuters, lenses: extra.lenses, wonders: extra.wonders, resources: extra.resources,
       infrastructure: extra.infrastructure, startups: extra.startups, military: extra.military, sources: extra.sources, transit: extra.transit, research: extra.research },
-    { app, modals, onSelect: c => app.setHash(slug(c.name)), share: () => app.share(), toCiv: () => setLook("civ") });
+    { app, store, modals, share: () => app.share(), toCiv: () => setLook("civ") });
   const sw = document.getElementById("look-switch"), brand = document.getElementById("brand");
-  let look = "civ";
-  const setLook = (next, { save = true } = {}) => {
-    if (next === look) return;
-    look = next;
+  const setLook = (next, meta) => store.set({ look: next }, meta);
+  // Look-Wechsel: Auswahl und Linse liegen im Store, nur die Kamera wird übergeben
+  store.subscribe((s, { changed, meta }) => {
+    if (!changed.has("look")) return;
+    const next = s.look;
     document.body.dataset.look = next;
     if (next === "scifi") {
-      sf.show({ camera: { x: cam.x, y: cam.y, z: cam.z }, city: app.selKind === "city" ? app.sel : null, lensId: app.lenses.active?.id || null });
+      sf.show({ camera: { x: cam.x, y: cam.y, z: cam.z } });
       sf.switchSlot.append(sw); appEl.hidden = true; app.hideTooltip();
     } else {
       const st = sf.hide();
       brand.after(sw); appEl.hidden = false; map.resize();
       cam.anim = null; cam.x = st.camera.x; cam.y = st.camera.y; cam.z = st.camera.z; cam.clamp();
-      if (st.city && app.sel !== st.city) app.openCity(st.city, { fly: false });
-      if ((app.lenses.active?.id || null) !== st.lensId) app.lenses.set(st.lensId);
       request();
     }
     sw.querySelectorAll("button").forEach(b => b.setAttribute("aria-pressed", b.dataset.look === next));
-    if (save) try { localStorage.setItem("stuttciv-look", next); } catch { /* Speicher gesperrt */ }
-  };
+    if (meta.save !== false) try { localStorage.setItem("stuttciv-look", next); } catch { /* Speicher gesperrt */ }
+  });
+  const look = () => store.get().look;
   const stuttgart = cities.find(c => c.capital) || cities[0];
-  app.showWelcome = () => showWelcome(look, {
-    onStart: () => look === "scifi" ? sf.focusCity(stuttgart) : app.openCity(stuttgart),
+  app.showWelcome = () => showWelcome(look(), {
+    onStart: () => look() === "scifi" ? sf.focusCity(stuttgart) : app.openCity(stuttgart),
   });
   sw.addEventListener("click", e => { const b = e.target.closest("button"); if (b) setLook(b.dataset.look); });
   addEventListener("keydown", e => {
     if (!document.getElementById("welcome").hidden || !document.getElementById("modal").hidden) return;
-    if ((e.key === "t" || e.key === "T") && !e.metaKey && !e.ctrlKey && !e.altKey && !e.target.closest?.("input, textarea")) setLook(look === "civ" ? "scifi" : "civ");
+    if ((e.key === "t" || e.key === "T") && !e.metaKey && !e.ctrlKey && !e.altKey && !e.target.closest?.("input, textarea")) setLook(look() === "civ" ? "scifi" : "civ");
   });
-  let saved = null; try { saved = localStorage.getItem("stuttciv-look"); } catch { /* Speicher gesperrt */ }
   document.body.dataset.look = "civ";
   if (saved === "scifi") setLook("scifi", { save: false });
   setTimeout(reveal, 4000);   // Sicherheitsnetz, falls das Gelände länger braucht

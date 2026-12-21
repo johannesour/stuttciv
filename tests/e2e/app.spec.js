@@ -150,6 +150,20 @@ test.describe("Civ-Look", () => {
     if (!isMobile(page)) { await page.keyboard.press("Escape"); await expect(p).toBeHidden(); }
   });
 
+  test("Deeplink mit Linse, Zurück stellt die vorige Auswahl wieder her", async ({ page }) => {
+    await open(page, { hash: "#ludwigsburg&linse=daypop" });
+    const p = page.locator("#panel");
+    await expect(p).toContainText("Ludwigsburg");
+    await expect(page.locator("#legend")).toBeVisible();
+    await page.evaluate(() => window.__stuttciv.app.openKreis(1));
+    await expect(page).toHaveURL(/#kreis-bb&linse=daypop$/);
+    await page.goBack();
+    await expect(page).toHaveURL(/#ludwigsburg&linse=daypop$/);
+    await expect(p.locator("h1, h2").first()).toContainText("Ludwigsburg");
+    await page.goto("/#linse-daypop");   // altes Linsenformat
+    await expect(page).toHaveURL(/#linse=daypop$/);
+  });
+
   test("Ebenen schalten, Linse färbt die Karte", async ({ page }) => {
     await open(page);
     const chip = page.locator('[data-layer="research"]');

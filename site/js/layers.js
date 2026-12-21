@@ -45,7 +45,7 @@ function star(c, r) { c.beginPath(); for (let k = 0; k < 10; k++) { const a = -M
 export class Layers {
   constructor(app) {
     this.app = app;
-    this.state = Object.fromEntries(LAYERS.map(l => [l.id, l.on]));
+    if (!app.store.get().layers) app.store.set({ layers: Object.fromEntries(LAYERS.map(l => [l.id, l.on])) });
     this.hits = [];
     this.resTypes = new Map((app.resources?.types ?? []).map(t => [t.id, t]));
     this.transit = app.transit ? new Transit(app.transit) : null;
@@ -63,6 +63,8 @@ export class Layers {
     this.renderToggles();
   }
 
+  get state() { return this.app.store.get().layers; }
+
   available(id) {
     const a = this.app;
     return { wonders: a.wonders, resources: a.resources, transport: a.infrastructure, transit: a.transit, champions: a.research?.champions?.length, research: a.research?.institutes?.length, commuters: a.commuters, military: a.military, startups: a.startups }[id];
@@ -73,8 +75,12 @@ export class Layers {
     el.innerHTML = LAYERS.filter(l => this.available(l.id)).map(l => `<button class="chip" data-layer="${l.id}" aria-pressed="${this.state[l.id]}" title="${l.label}">${icon(l.ic)}<span class="lbl">${l.label}</span></button>`).join("");
     el.addEventListener("click", e => {
       const b = e.target.closest("[data-layer]"); if (!b) return;
-      this.state[b.dataset.layer] = !this.state[b.dataset.layer];
-      b.setAttribute("aria-pressed", this.state[b.dataset.layer]);
+      const id = b.dataset.layer;
+      this.app.store.set({ layers: { ...this.state, [id]: !this.state[id] } });
+    });
+    this.app.store.subscribe((st, { changed }) => {
+      if (!changed.has("layers")) return;
+      el.querySelectorAll("[data-layer]").forEach(b => b.setAttribute("aria-pressed", !!st.layers[b.dataset.layer]));
       this.app.request();
     });
   }
