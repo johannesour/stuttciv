@@ -1,5 +1,5 @@
 // Dialoge: Quellen, Hilfe, Berater, Ertragsbericht, Toast
-import { fmt, fmtInt, fmtShort, fmtPct, esc, slug, safeUrl } from "./format.js";
+import { fmt, fmtInt, fmtShort, fmtPct, esc, slug, safeUrl, credit } from "./format.js";
 import { KREIS_COLORS } from "./terrain.js";
 import { icon } from "./icons.js";
 
@@ -72,6 +72,7 @@ export const modals = {
       <p>Ein Build-Skript lädt jede Quelle, speichert sie mit Prüfsumme und rechnet sie auf Gemeinden und Hexes um. Die Auswahl der Wunder ist kuratiert, ihre Kennzahlen stammen aus Wikidata.</p>
       ${s.map(x => `<section id="src-${x.id}"><h3>${esc(x.title)}</h3>
         <p>${esc(x.publisher)}${x.vintage ? " · " + esc(x.vintage) : ""} · ${esc(x.license)}</p>
+        ${x.attribution ? `<p class="src">Pflichtvermerk: ${credit(x)}</p>` : ""}
         ${x.used_for ? `<p class="src">Verwendet für: ${x.used_for.map(esc).join(", ")}</p>` : ""}
         <p class="src">${x.homepage ? `<a href="${safeUrl(x.homepage)}" target="_blank" rel="noopener">Website</a> · ` : ""}${x.files.map(f => `${esc(f.file)} (${esc(f.retrieved)}, ${fmtShort(f.bytes)} B, sha256 ${f.sha256.slice(0, 10)}…)`).join("; ")}</p></section>`).join("")}
       <section><h3>Hex-Gitter</h3><p>Spitz-oben-Sechsecke mit 450 m Radius in UTM 32N (EPSG:25832). Ein Hex gehört zu der Gemeinde, in der sein Mittelpunkt liegt; kleine Gemeinden ohne eigenen Mittelpunkt bekommen das nächstgelegene Hex.</p></section>

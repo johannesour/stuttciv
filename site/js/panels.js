@@ -1,5 +1,5 @@
 // Inhalte der Seitenpanels
-import { fmt, fmtInt, fmtShort, fmtPct, esc, safeUrl } from "./format.js";
+import { fmt, fmtInt, fmtShort, fmtPct, esc, safeUrl, credit } from "./format.js";
 import { icon } from "./icons.js";
 import { KREIS_COLORS } from "./terrain.js";
 
@@ -36,7 +36,7 @@ const person = (role, p, extra = "") => p?.vacant ? `<div class="callout"><div c
 
 const srcLine = (app, ids) => {
   const s = (app.sources ?? []).filter(x => ids.includes(x.id));
-  return s.length ? `<p class="src">Quellen: ${s.map(x => esc(x.publisher)).filter((v, i, a) => a.indexOf(v) === i).join(" · ")}</p>` : "";
+  return s.length ? `<p class="src">Quellen: ${s.map(credit).filter((v, i, a) => a.indexOf(v) === i).join(" · ")}</p>` : "";
 };
 
 function rankOf(app, c, key) {
@@ -170,7 +170,12 @@ export function cityPanel(app, c, cur) {
     ${c.land_settlement != null ? `<section><h3>Amtliche Flächennutzung <small>31.12.2024</small></h3><div class="bars">
       ${bar("Siedlung", c.land_settlement, 1, fmtPct(c.land_settlement, 0), "#a69684")}${bar("Verkehr", c.land_traffic, 1, fmtPct(c.land_traffic, 0), "#d8ccb0")}${bar("Vegetation", c.land_vegetation, 1, fmtPct(c.land_vegetation, 0), "#76984a")}${bar("Gewässer", c.land_water ?? 0, 1, fmtPct(c.land_water ?? 0, 1), "#3b7a9c")}</div></section>` : ""}
     ${c.wine_ha ? `<p>${fmtInt(c.wine_ha)} ha Rebfläche${c.orchard_ha ? ` und ${fmtInt(c.orchard_ha)} ha Streuobst` : ""} laut OSM.</p>` : ""}
-    ${srcLine(app, ["copdem", "worldcover", "genesis", "mastr", "osm"])}`;
+    ${c.rp_settlement ? `<section><h3>Regionalplan <small>${esc(c.rp_settlement === "Siedlungsbereich" ? "Siedlungsbereich: verstärktes Wachstum" : "Eigenentwicklung: nur eigener Bedarf")}</small></h3>
+      <div class="bars">${bar("Grünzug", c.rp_green_share, 1, fmtPct(c.rp_green_share, 0), "#5e9a3e")}</div>
+      ${c.rp_pv_ha ? `<p>${fmtInt(c.rp_pv_ha)} ha Vorbehaltsgebiet für Solarparks.</p>` : ""}
+      ${c.rp_housing_focus ? `<p>Schwerpunkt Wohnungsbau: ${c.rp_housing_focus.map(esc).join(", ")}</p>` : ""}
+      ${c.rp_industry_focus ? `<p>Schwerpunkt Gewerbe: ${c.rp_industry_focus.map(esc).join(", ")}</p>` : ""}</section>` : ""}
+    ${srcLine(app, ["copdem", "worldcover", "genesis", "mastr", "osm", ...(c.rp_settlement ? ["regionalplan"] : [])])}`;
 
   return head(`Gemeinde · ${esc(c.type)}`, c.name, `${fmtInt(c.population)} Einwohner · AGS ${c.id}`, `<div class="chips-row" style="margin-top:8px">${pill.join("")}</div>`) + t.html +
     `<div class="panel-body">${section("overview", t.cur, overview)}${section("people", t.cur, people)}${section("work", t.cur, work)}${section("politics", t.cur, politics)}${section("land", t.cur, land)}</div>`;

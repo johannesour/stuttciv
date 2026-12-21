@@ -16,7 +16,13 @@
   "used_for": [
    "Gemeinde- und Kreisgrenzen",
    "Hex-Zuordnung"
-  ]
+  ],
+  "attribution": "© BKG (2026) dl-de/by-2-0 (Daten verändert), Datenquellen: https://sgx.geodatenzentrum.de/web_public/gdz/datenquellen/datenquellen_vg_nuts.pdf",
+  "attribution_links": {
+   "BKG": "https://www.bkg.bund.de",
+   "dl-de/by-2-0": "https://www.govdata.de/dl-de/by-2-0",
+   "https://sgx.geodatenzentrum.de/web_public/gdz/datenquellen/datenquellen_vg_nuts.pdf": "https://sgx.geodatenzentrum.de/web_public/gdz/datenquellen/datenquellen_vg_nuts.pdf"
+  }
  },
  "copdem": {
   "files": [
@@ -58,13 +64,14 @@
   ],
   "title": "Copernicus DEM GLO-30",
   "publisher": "ESA / Copernicus (Airbus)",
-  "homepage": "https://registry.opendata.aws/copernicus-dem/",
-  "license": "Copernicus DEM licence (frei, mit Namensnennung)",
+  "homepage": "https://dataspace.copernicus.eu/explore-data/data-collections/copernicus-contributing-missions/collections-description/COP-DEM",
+  "license": "Copernicus DEM GLO-30 Licence (frei, mit Pflichtvermerk)",
   "used_for": [
    "Höhe",
    "Relief",
    "Hügel und Berge"
-  ]
+  ],
+  "attribution": "produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved."
  },
  "worldcover": {
   "files": [
@@ -644,7 +651,10 @@
   "homepage": "https://ckan.govdata.de/dataset/xplanung-datensatz-regionalplan-stuttgart",
   "license": "Datenlizenz Deutschland – Namensnennung – 2.0",
   "used_for": [
-   "Unterzentren und Kleinzentren"
+   "Unterzentren und Kleinzentren",
+   "Regionale Grünzüge",
+   "Siedlungsbereiche und Schwerpunkte",
+   "Vorbehaltsgebiete Freiflächen-Photovoltaik"
   ],
   "vintage": "Stand 07.05.2026"
  },

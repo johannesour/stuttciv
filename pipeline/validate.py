@@ -45,6 +45,9 @@ for c in cities:
         cen[c["central"]] = cen.get(c["central"], 0) + 1
 ok(cen == {"Oberzentrum": 1, "Mittelzentrum": 18, "Unterzentrum": 12, "Kleinzentrum": 30}, f"Zentrale Orte: {cen}")
 ok(st.get("central") == "Oberzentrum", "Stuttgart ist kein Oberzentrum")
+ok(sum(c.get("rp_settlement") == "Siedlungsbereich" for c in cities) == 89, "Siedlungsbereiche: nicht 89")
+ok(all(0 <= c.get("rp_green_share", -1) <= 1 for c in cities), "Grünzug-Anteil fehlt oder liegt außerhalb 0–1")
+ok(1800 < sum(c.get("rp_pv_ha", 0) for c in cities) < 2800, "PV-Vorbehaltsgebiete: Summe unplausibel")
 
 # Quellen
 for s_ in sources:

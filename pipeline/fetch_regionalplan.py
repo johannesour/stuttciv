@@ -14,4 +14,4 @@ fetch("regionalplan", URL, name="regionalplan_stuttgart_xplan.zip",
       publisher=f"© Daten aus dem Geoportal Raumordnung Baden-Württemberg, Stand {STAND} (Verband Region Stuttgart)",
       homepage="https://ckan.govdata.de/dataset/xplanung-datensatz-regionalplan-stuttgart",
       license="Datenlizenz Deutschland – Namensnennung – 2.0",
-      used_for=["Unterzentren und Kleinzentren"], vintage=f"Stand {STAND}")
+      used_for=["Unterzentren und Kleinzentren", "Regionale Grünzüge", "Siedlungsbereiche und Schwerpunkte", "Vorbehaltsgebiete Freiflächen-Photovoltaik"], vintage=f"Stand {STAND}")

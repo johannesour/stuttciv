@@ -19,3 +19,18 @@ export const safeUrl = u => /^https?:\/\//i.test(String(u ?? "").trim()) ? esc(S
 // Farben aus Daten (z. B. OSM colour=*) nur als Hex oder einfacher Name
 export const safeColor = (c, fb = "#888") => /^(#[0-9a-f]{3,8}|[a-z]{3,20})$/i.test(String(c ?? "").trim()) ? String(c).trim() : fb;
 export const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+
+// Quellenvermerk einer Quelle als HTML: Pflichtvermerk (attribution) mit verlinkten Stellen, sonst der Herausgeber
+export function credit(src) {
+  if (!src?.attribution) return esc(src?.publisher);
+  const links = Object.entries(src.attribution_links ?? {}).sort((a, b) => b[0].length - a[0].length);
+  let out = "", rest = src.attribution;
+  while (rest) {
+    let best = null;
+    for (const [t, u] of links) { const i = rest.indexOf(t); if (i >= 0 && (!best || i < best.i)) best = { i, t, u }; }
+    if (!best) { out += esc(rest); break; }
+    out += esc(rest.slice(0, best.i)) + `<a href="${safeUrl(best.u)}" target="_blank" rel="noopener">${esc(best.t)}</a>`;
+    rest = rest.slice(best.i + best.t.length);
+  }
+  return out;
+}

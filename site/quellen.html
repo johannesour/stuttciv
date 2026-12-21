@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="de">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Quellen und Rechte · Stuttciv</title>
+<meta name="description" content="Alle Datenquellen von Stuttciv: welche Daten wir nutzen, unter welcher Lizenz und welche Pflichten daraus folgen.">
+<meta name="robots" content="noindex">
+<link rel="stylesheet" href="fonts/fonts.css">
+<link rel="stylesheet" href="css/quellen.css">
+
+<header class="hero">
+  <a class="back" href="./">← Zur Karte</a>
+  <h1>Quellen und Rechte</h1>
+  <p class="lead">Welche Daten Stuttciv nutzt, woher sie kommen und was ihre Lizenzen erlauben und verlangen.</p>
+  <div id="stats" class="stats" aria-live="polite"></div>
+</header>
+
+<main>
+  <section>
+    <h2>Rechtslage auf einen Blick</h2>
+    <div class="legend">
+      <span class="badge ok">Offen</span> Standardlizenz für offene Daten (Datenlizenz Deutschland, CC BY, CC0, ODbL) oder gemeinfrei.
+      <span class="badge terms">Frei mit Auflage</span> Eigene Nutzungsbedingungen des Herausgebers, die Weitergabe mit Quellenangabe oder Pflichtvermerk erlauben.
+      <span class="badge check">Prüfen</span> Keine offene Lizenz. Übernommen sind nur einzelne Fakten.
+    </div>
+    <div class="table-wrap"><table id="matrix">
+      <thead><tr><th>Quelle</th><th>Lizenz</th><th>Einordnung</th><th>Kommerziell</th><th>Weitergabe&nbsp;gleich</th></tr></thead>
+      <tbody></tbody>
+    </table></div>
+  </section>
+
+  <section>
+    <h2>Offene Punkte</h2>
+    <ul id="todo" class="todo"></ul>
+  </section>
+
+  <section>
+    <h2>Alle Quellen im Detail</h2>
+    <p class="note">Jede Datei lädt die Pipeline selbst herunter und hält URL, Abrufdatum und SHA-256-Prüfsumme fest. Diese Liste wird aus <code>data/sources.json</code> erzeugt und ist damit immer auf dem Stand der letzten Pipeline.</p>
+    <div id="sources"></div>
+  </section>
+
+  <section>
+    <h2>Geprüft, aber nicht übernommen</h2>
+    <div id="rejected"></div>
+  </section>
+
+  <section>
+    <h2>Eigene Bestandteile</h2>
+    <div class="table-wrap"><table>
+      <thead><tr><th>Teil</th><th>Lizenz</th><th>Bemerkung</th></tr></thead>
+      <tbody>
+        <tr><td>Quellcode (<code>site/js</code>, <code>site/css</code>, <code>pipeline/</code>)</td><td>PolyForm Noncommercial 1.0.0</td><td>Nicht-kommerzielle Nutzung frei</td></tr>
+        <tr><td>Eigene Texte, Illustrationen, Kartengestaltung</td><td>CC BY-NC 4.0</td><td>Namensnennung, nicht kommerziell</td></tr>
+        <tr><td>Daten in <code>site/data/</code></td><td>Lizenzen der jeweiligen Quellen</td><td>Die NC-Einschränkung gilt nicht für fremde Daten. Wer sie aus Stuttciv übernimmt, darf sie zu den Bedingungen der Quelle nutzen, auch kommerziell.</td></tr>
+        <tr><td>Schriften Alegreya, Chakra Petch, JetBrains Mono</td><td>SIL Open Font License 1.1</td><td>Selbst gehostet, keine Anfragen an Google</td></tr>
+      </tbody>
+    </table></div>
+  </section>
+
+  <p class="disclaimer">Diese Übersicht ist eine sorgfältige Einordnung, aber keine Rechtsberatung. Maßgeblich sind die Lizenztexte und Nutzungsbedingungen der Herausgeber, die jeweils verlinkt sind.</p>
+</main>
+
+<script type="module" src="js/quellen.js"></script>

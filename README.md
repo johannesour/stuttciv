@@ -41,7 +41,7 @@ Nicht enthalten, weil nicht maschinenlesbar verfügbar: Ergebnisse der Kommunalw
 | Zensus 2022, Gitterdaten 100 m | Alter, Miete, Wohneigentum, Leerstand, Religion, Heizenergie je Hex |
 | Statistisches Landesamt BW, Bericht A VI 5 (30.06.2024) | Arbeitsplätze nach Wirtschaftsbereichen, Teilzeit, Auszubildende je Gemeinde |
 | Regionaldatenbank (GENESIS) | Bevölkerung 2025, Gewerbesteuer 2016–2024, Einkommensteueranteil, Flächennutzung, Arbeitslose, Übernachtungen, Studierende, Insolvenzen, Gewerbeanzeigen, Niederlassungen, Industrie |
-| Regionalplan Stuttgart, XPlanung (Geoportal Raumordnung BW) | Unter- und Kleinzentren |
+| Regionalplan Stuttgart, XPlanung (Geoportal Raumordnung BW) | Unter- und Kleinzentren, Grünzüge, Siedlungsentwicklung, Flächen für Solarparks |
 | Landesentwicklungsplan BW 2002 | Oberzentrum und Mittelzentren |
 | Marktstammdatenregister (Bundesnetzagentur) | Solaranlagen, Speicher, Windkraft und Großanlagen je Gemeinde |
 | Wikipedia (Infoboxen) | Bürgermeister und Landräte |
@@ -88,8 +88,9 @@ Freie Nutzung für nicht-kommerzielle Zwecke, Namensnennung erforderlich.
 |---|---|
 | Quellcode (`site/js`, `site/css`, `pipeline/`) | [PolyForm Noncommercial 1.0.0](LICENSE.md) |
 | Eigene Texte, Illustrationen und Kartengestaltung | [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/deed.de) |
-| Daten in `site/data/` | Lizenzen der jeweiligen Quellen, siehe „Quellen“ in der App |
+| Daten in `site/data/` | Lizenzen der jeweiligen Quellen, siehe „Quellen“ in der App und `site/quellen.html` |
+| Aus OpenStreetMap abgeleitete Daten in `site/data/` (Gewässer, Straßen, Schiene, Haltestellen, S- und Stadtbahnnetz, Weinberge, Streuobst, Gewerbe- und Gründerorte; v. a. `world.json`, `infrastructure.json`, `transit.json`, `resources.json`, `districts.json`, `startups.json`) | [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/), © OpenStreetMap-Mitwirkende |
 
-Die Daten können nicht unter eine Nicht-kommerziell-Klausel gestellt werden: Aus OpenStreetMap abgeleitete Daten stehen unter der [ODbL](https://opendatacommons.org/licenses/odbl/) (© OpenStreetMap-Mitwirkende), Daten des BKG unter [dl-de/by-2-0](https://www.govdata.de/dl-de/by-2-0), Copernicus- und ESA-Daten unter CC BY 4.0. Für kommerzielle Nutzung des Codes oder der Gestaltung bitte beim Autor anfragen.
+Die Daten können nicht unter eine Nicht-kommerziell-Klausel gestellt werden, sie stehen unter den Lizenzen ihrer Quellen: Aus OpenStreetMap abgeleitete Daten unter der [ODbL](https://opendatacommons.org/licenses/odbl/) (© OpenStreetMap-Mitwirkende, Weitergabe unter gleichen Bedingungen), Daten des BKG und der Statistikämter unter [dl-de/by-2-0](https://www.govdata.de/dl-de/by-2-0), ESA WorldCover unter CC BY 4.0, das Höhenmodell unter der Copernicus-DEM-Lizenz. Wer Daten aus `site/data/` weiterverwendet, übernimmt die Pflichtvermerke, insbesondere „© BKG (Jahr des Datenbezugs) dl-de/by-2-0 (Daten verändert)“, „produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved.“ und „© Daten aus dem Geoportal Raumordnung Baden-Württemberg“. Für kommerzielle Nutzung des Codes oder der Gestaltung bitte beim Autor anfragen.
 
 © 2026 Johannes Ellenberg

@@ -1,5 +1,5 @@
 // Daten-Linsen: Einfärbung der Hexes, Legende, Menü
-import { fmt, fmtInt, fmtPct, esc } from "./format.js";
+import { fmt, fmtInt, fmtPct, esc, credit } from "./format.js";
 import { icon } from "./icons.js";
 
 const hex2rgb = h => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
@@ -131,7 +131,7 @@ export class Lenses {
       scale = `<div class="ramp" style="background:linear-gradient(90deg,${l.ramp.join(",")})"></div>
         <div class="ticks"><span>${formatValue(l, lo)}</span><span>${formatValue(l, mid)}</span><span>${formatValue(l, hi)}</span></div>`;
     }
-    el.innerHTML = `<b>${esc(l.name)}</b>${scale}<p>${esc(l.description)}</p>${src ? `<p class="src">Quelle: ${esc(src.publisher)}</p>` : ""}`;
+    el.innerHTML = `<b>${esc(l.name)}</b>${scale}<p>${esc(l.description)}</p>${src ? `<p class="src">Quelle: ${credit(src)}</p>` : ""}`;
     el.hidden = false;
   }
 

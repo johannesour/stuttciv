@@ -4,7 +4,7 @@ import { formatValue } from "./lenses.js";
 import { icon } from "./icons.js";
 import { sprite, drawSprite, motifOf } from "./sprites.js";
 import { Transit } from "./transit.js";
-import { esc, safeUrl } from "./format.js";
+import { esc, safeUrl, credit } from "./format.js";
 
 const nf = d => new Intl.NumberFormat("de-DE", { maximumFractionDigits: d, minimumFractionDigits: d });
 const N0 = nf(0).format, N1 = nf(1).format, N2 = nf(2).format;
@@ -584,7 +584,7 @@ export class SciFi {
     }
     const how = l.format === "cat" ? "Farbe = Kategorie." : this.isDiv(l) ? "Säulenhöhe = Abstand von null, Farbe = Richtung." : "Säulenhöhe und Farbe = Messwert.";
     el.innerHTML = `<div class="lbl">${esc(l.name)}${l.unit ? " · " + esc(l.unit) : ""}</div>${scale}
-      <p>${how} ${esc(l.description || "")}${src ? `<br><span class="src">Quelle: ${esc(src.publisher)}</span>` : ""}</p>`;
+      <p>${how} ${esc(l.description || "")}${src ? `<br><span class="src">Quelle: ${credit(src)}</span>` : ""}</p>`;
   }
   rankOf(l, i) {
     const v = l.values[i]; if (v == null) return null;

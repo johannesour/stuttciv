@@ -7,5 +7,5 @@ ORDER = ["gv_isys", "ba_gemband", "svb_bw", "pendleratlas", "vgrdl", "genesis", 
 out = []
 for sid in sorted(reg, key=lambda s: ORDER.index(s) if s in ORDER else 99):
     e = reg[sid]
-    out.append({"id": sid, **{k: e.get(k) for k in ("title", "publisher", "homepage", "license", "used_for", "vintage")}, "files": e["files"]})
+    out.append({"id": sid, **{k: e.get(k) for k in ("title", "publisher", "homepage", "license", "used_for", "vintage", "attribution", "attribution_links")}, "files": e["files"]})
 write_json("sources.json", out)

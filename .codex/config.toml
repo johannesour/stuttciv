@@ -1,0 +1,3 @@
+[mcp_servers.ckan]
+command = "npx"
+args = ["@aborruso/ckan-mcp-server@latest"]
