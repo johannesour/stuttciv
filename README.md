@@ -20,6 +20,16 @@ python3 pipeline/serve.py
 
 Danach http://localhost:8417 öffnen.
 
+## Neues Thema ergänzen
+
+Themen liegen als Erweiterungen in `site/js/features/`. Vorlage ist `regionalplan.js`:
+
+1. Ein Pipeline-Skript schreibt `site/data/<name>.json`. In `pipeline/build_manifest.py` kommt der Name zu `FEATURE`.
+2. `site/js/features/<name>.js` nennt die Datei unter `data` und meldet in `install(api, daten)` Kennzeichen (`api.badge`) und Panel-Abschnitte (`api.section`) an. Aufbau und Felder stehen in `site/js/core/plugins.js`.
+3. Eintrag in `site/js/features/index.js`.
+
+Civ- und Sci-Fi-Ansicht zeigen die Beiträge dann von selbst. Linsen kommen weiter aus `pipeline/build_lenses.py`.
+
 ## Daten neu bauen
 
 ```bash

@@ -3,7 +3,7 @@ import { open } from "./helpers.js";
 
 // Präparierte Daten: jeder Anzeigetext bekommt HTML-Payload, jeder Link wird javascript:
 const PAY = `"'><img src=x onerror="window.__xss=1"><svg onload="window.__xss=1">`;
-const TEXT = /^(name|short|title|label|party|branche|town|kind_label|desc|description|note|sub|publisher|used_for|license|fraction)$/;
+const TEXT = /^(name|short|title|label|party|branche|town|kind_label|desc|description|note|sub|publisher|used_for|license|fraction|central|central_partner|housing_focus|industry_focus)$/;
 const LINK = /^(url|homepage|website|wikipedia|wikidata|profile)$/;
 function poison(o, key = "") {
   if (typeof o === "string") return LINK.test(key) ? "javascript:window.__xss=1" : TEXT.test(key) ? o + PAY : o;

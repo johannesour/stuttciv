@@ -7,17 +7,15 @@ import { Minimap } from "./minimap.js";
 import { App } from "./app.js";
 import { SciFi } from "./scifi.js";
 import { createStore } from "./core/store.js";
+import { openData } from "./core/data.js";
+import { installPlugins } from "./core/plugins.js";
+import { FEATURES } from "./features/index.js";
 import { modals } from "./modals.js";
 import { showWelcome, seenWelcome } from "./welcome.js";
 
-const load = n => fetch(`data/${n}.json`).then(r => { if (!r.ok) throw new Error(`${n}.json: ${r.status}`); return r.json(); });
-const optional = n => load(n).catch(() => null);
-
 async function boot() {
-  const [world, cities, kreise, region] = await Promise.all(["world", "cities", "kreise", "region"].map(load));
-  const extra = Object.fromEntries(await Promise.all(
-    ["lenses", "sources", "wonders", "resources", "infrastructure", "commuters", "districts", "military", "labels", "startups", "transit", "research"]
-      .map(async n => [n, await optional(n)])));
+  const data = await openData();
+  const [{ world, cities, kreise, region }, extra, registry] = await Promise.all([data.group("core"), data.group("start"), installPlugins(FEATURES, data)]);
   const grid = new Grid(world.grid);
   const cam = new Camera(world.width, world.height);
   const canvas = document.getElementById("map");
@@ -35,7 +33,7 @@ async function boot() {
 
   let saved = null; try { saved = localStorage.getItem("stuttciv-look"); } catch { /* Speicher gesperrt */ }
   const store = createStore({ look: "civ", lens: null, sel: null, layers: null });
-  const app = new App({ world, cities, kreise, region, grid, cam, map, store, ...extra });
+  const app = new App({ world, cities, kreise, region, grid, cam, map, store, registry, ...extra });
   const banners = new Banners(document.getElementById("banners"), cities, cam, c => app.openCity(c));
   const mini = new Minimap(document.getElementById("minimap"), world, grid, map.terrain, cam);
   mini.setBorders({ region: map.borderRegion, kreis: map.borderKreis });
@@ -100,7 +98,7 @@ async function boot() {
   sf = new SciFi(document.getElementById("scifi"),
     { world, cities, region, kreise, commuters: extra.commuters, lenses: extra.lenses, wonders: extra.wonders, resources: extra.resources,
       infrastructure: extra.infrastructure, startups: extra.startups, military: extra.military, sources: extra.sources, transit: extra.transit, research: extra.research },
-    { app, store, modals, share: () => app.share(), toCiv: () => setLook("civ") });
+    { app, store, registry, modals, share: () => app.share(), toCiv: () => setLook("civ") });
   const sw = document.getElementById("look-switch"), brand = document.getElementById("brand");
   const setLook = (next, meta) => store.set({ look: next }, meta);
   // Look-Wechsel: Auswahl und Linse liegen im Store, nur die Kamera wird übergeben

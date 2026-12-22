@@ -34,4 +34,5 @@ uv run python build_cities.py
 uv run python build_lenses.py
 uv run python build_districts.py
 uv run python build_sources.py
+uv run python build_manifest.py
 uv run python validate.py

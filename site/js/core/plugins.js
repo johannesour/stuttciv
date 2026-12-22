@@ -1,0 +1,72 @@
+// Erweiterungen: Jedes Thema in site/js/features/ meldet hier an, was es beiträgt. Der Kern kennt die Themen nicht.
+//
+//   export default {
+//     id: "regionalplan",
+//     data: ["regionalplan"],              // Dateien aus dem Manifest, vor install() geladen
+//     install(api, { regionalplan }) { … }
+//   };
+//
+// api.badge(panel, obj => Badge | null)      Kennzeichen am Kopf eines Panels
+//   Badge:   { name, label, title?, source? }
+// api.section(panel, { tab, build: obj => Section | null })
+//   Section: { title, note?, items: [{ label, share, color } | { text }], sources?: [Quellen-IDs] }
+//   share ist ein Anteil 0…1.
+//
+// Beiträge sind reine Daten, kein HTML: Civ und Sci-Fi zeichnen sie im eigenen Stil und maskieren alle Texte.
+// Bisher gibt es das Panel "city". Fehlt eine Erweiterung oder wirft sie, läuft der Rest weiter.
+
+const PANELS = ["city"];
+
+export function createRegistry() {
+  const badges = [], sections = [], installed = [];
+
+  // Beiträge erst sammeln und nach erfolgreichem install() übernehmen, damit nichts Halbes stehen bleibt
+  function collect(id) {
+    const own = { badges: [], sections: [] };
+    const check = (panel, fn) => {
+      if (!PANELS.includes(panel)) throw new Error(`unbekanntes Panel „${panel}“`);
+      if (typeof fn !== "function") throw new Error("Funktion fehlt");
+    };
+    const api = Object.freeze({
+      badge(panel, build) { check(panel, build); own.badges.push({ id, panel, build }); },
+      section(panel, { tab, build }) { check(panel, build); own.sections.push({ id, panel, tab, build }); },
+    });
+    return { api, commit() { badges.push(...own.badges); sections.push(...own.sections); installed.push(id); } };
+  }
+
+  const run = (list, obj) => list.flatMap(x => {
+    try { const v = x.build(obj); return v ? [v] : []; }
+    catch (e) { console.error(`Erweiterung ${x.id}: Beitrag übersprungen`, e); return []; }
+  });
+
+  return {
+    installed, collect,
+    badges: (panel, obj) => run(badges.filter(x => x.panel === panel), obj),
+    // ohne tab: alle Abschnitte des Panels
+    sections: (panel, obj, tab) => run(sections.filter(x => x.panel === panel && (tab === undefined || x.tab === tab)), obj),
+  };
+}
+
+// loaders: Funktionen, die ein Modul liefern (() => import("./x.js")). Geladen wird parallel, installiert in Listenreihenfolge.
+export async function installPlugins(loaders, data) {
+  const reg = createRegistry();
+  const ready = await Promise.all(loaders.map(async loader => {
+    let id = "?";
+    try {
+      const plugin = (await loader()).default;
+      id = plugin.id;
+      const names = plugin.data ?? [], values = await Promise.all(names.map(n => data.load(n)));
+      return { plugin, files: Object.fromEntries(names.map((n, i) => [n, values[i]])) };
+    } catch (e) { console.warn(`Erweiterung ${id} nicht geladen: ${e.message}`); return null; }
+  }));
+  for (const r of ready) {
+    if (!r) continue;
+    try {
+      if (reg.installed.includes(r.plugin.id)) throw new Error("ID doppelt vergeben");
+      const c = reg.collect(r.plugin.id);
+      await r.plugin.install(c.api, r.files);
+      c.commit();
+    } catch (e) { console.error(`Erweiterung ${r.plugin.id} nicht installiert`, e); }
+  }
+  return reg;
+}

@@ -599,6 +599,9 @@ export class SciFi {
     const votes = PARTIES.map(([id, name, col]) => [name, this.byLens.get(id)?.values?.[i], col]).filter(x => x[1] != null).sort((a, b) => b[1] - a[1]);
     const vmax = Math.max(...votes.map(v => v[1]), .01);
     const sites = this.sites.filter(s => s.city === c.id && (s.layer === "wonders" || s.layer === "transport" || (s.layer === "resources" && s.type?.category === "energy")));
+    // Beiträge der Erweiterungen (site/js/features/)
+    const badges = this.hooks.registry?.badges("city", c) ?? [], ext = this.hooks.registry?.sections("city", c) ?? [];
+    const extSrc = (this.d.sources ?? []).filter(s => badges.some(b => b.source === s.id) || ext.some(x => x.sources?.includes(s.id)));
     this.openDossier(`<div class="class">${c.capital ? "NEXUS · HAUPTKOLONIE" : c.population > 40000 ? "KOLONIE KLASSE I" : c.population > 12000 ? "KOLONIE KLASSE II" : "AUSSENPOSTEN"}</div>
       <h1>${esc(c.name)}</h1><div class="sub"><button type="button" class="lnk" data-sector="${c.kreis}">SEKTOR ${esc(kreis.toUpperCase())}</button> · AGS ${c.id}</div>
       <div class="big"><div><span class="lbl">Population</span><b>${N0(c.population)}</b></div><div><span class="lbl">Rang</span><b>${c.rank_pop ?? "–"} / ${this.cities.length}</b></div>
@@ -607,6 +610,7 @@ export class SciFi {
       <h3>Kommandantur</h3>
       <div class="cmd"><span>${esc(m?.title || "Bürgermeister")}</span><span>${m ? (m.vacant ? "vakant" : `${esc(m.name)}${m.party ? " · " + esc(m.party) : ""}`) : "unbekannt"}</span></div>
       <div class="cmd"><span>Profil</span><span>${esc(c.profile || "geheimgehalten")}</span></div>
+      ${badges.map(b => `<div class="cmd" title="${esc(b.title ?? b.name)}"><span>${esc(b.name)}</span><span>${esc(b.label)}</span></div>`).join("")}
       <h3>Telemetrie <small>Klick = Scan</small></h3>${gauges}
       ${votes.length ? `<h3>Abstimmung · BTW 2025</h3>
         ${wv != null ? `<div class="cmd"><span>Stärkste Kraft</span><span style="color:${win.ramp[wv]}">${esc(win.categories[wv])}</span></div>` : ""}
@@ -617,7 +621,10 @@ export class SciFi {
         <circle cx="${4 + (vals.length - 1) * step}" cy="${54 - vals.at(-1) / mx * 48}" r="3" fill="#ffb020"/>
       </svg>
       <div class="cmd" style="border:0"><span>${ts.years.at(-1)}</span><span style="color:#ffb020">${N1(vals.at(-1) / 1e6)} Mio. €</span></div>` : ""}
-      ${sites.length ? `<h3>Signaturen in der Kolonie</h3><div class="sites">${sites.slice(0, 12).map(s => `<button type="button" data-site="${this.sites.indexOf(s)}"><i style="border-color:${s.color}"></i>${esc(s.name)}<small>${esc(s.sub || "")}</small></button>`).join("")}</div>` : ""}`, "city", c);
+      ${sites.length ? `<h3>Signaturen in der Kolonie</h3><div class="sites">${sites.slice(0, 12).map(s => `<button type="button" data-site="${this.sites.indexOf(s)}"><i style="border-color:${s.color}"></i>${esc(s.name)}<small>${esc(s.sub || "")}</small></button>`).join("")}</div>` : ""}
+      ${ext.map(x => `<h3>${esc(x.title)}</h3>${x.note ? `<p class="ext">${esc(x.note)}</p>` : ""}${x.items.map(i => i.share != null
+        ? `<div class="cmd"><span>${esc(i.label)}</span><span>${formatValue({ format: "pct" }, i.share)}</span></div>` : `<p class="ext">${esc(i.text)}</p>`).join("")}`).join("")}
+      ${extSrc.length ? `<p class="ext src">Quellen: ${extSrc.map(credit).join(" · ")}</p>` : ""}`, "city", c);
   }
   showSite(s) {
     const r = s.ref, c = this.cityById.get(s.city), rows = [];

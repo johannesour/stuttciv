@@ -1,5 +1,5 @@
 // Inhalte der Seitenpanels
-import { fmt, fmtInt, fmtShort, fmtPct, esc, safeUrl, credit } from "./format.js";
+import { fmt, fmtInt, fmtShort, fmtPct, esc, safeUrl, safeColor, credit } from "./format.js";
 import { icon } from "./icons.js";
 import { KREIS_COLORS } from "./terrain.js";
 import { rankOf as rankIn } from "./core/domain/lens.js";
@@ -40,6 +40,14 @@ const srcLine = (app, ids) => {
   return s.length ? `<p class="src">Quellen: ${s.map(credit).filter((v, i, a) => a.indexOf(v) === i).join(" · ")}</p>` : "";
 };
 
+// Abschnitt einer Erweiterung (Aufbau siehe core/plugins.js)
+const sectionBlock = s => {
+  const bars = s.items.filter(i => i.share != null), texts = s.items.filter(i => i.text);
+  return `<section><h3>${esc(s.title)}${s.note ? ` <small>${esc(s.note)}</small>` : ""}</h3>
+    ${bars.length ? `<div class="bars">${bars.map(i => bar(i.label, i.share, 1, fmtPct(i.share, 0), safeColor(i.color))).join("")}</div>` : ""}
+    ${texts.map(i => `<p>${esc(i.text)}</p>`).join("")}</section>`;
+};
+
 // Rang einer Gemeinde bzw. eines Kreises bei einer Kennzahl (1 = höchster Wert)
 const rankOf = (app, c, key) => rankIn(app.cities.map(x => x[key]), c[key]) ?? { r: "–", n: app.cities.length };
 const kreisRank = (app, k, key) => rankIn(app.kreise.map(x => x[key]), k[key])?.r ?? "–";
@@ -77,11 +85,13 @@ export function cityPanel(app, c, cur) {
   const routesIn = (app.commuters?.routes ?? []).filter(r => r.to === c.id).slice(0, 6);
   const routesOut = (app.commuters?.routes ?? []).filter(r => r.from === c.id).slice(0, 6);
   const stations = (app.infrastructure?.stations ?? []).filter(s => s.city === c.id);
+  // Beiträge der Erweiterungen (site/js/features/)
+  const badges = app.registry?.badges("city", c) ?? [], landExt = app.registry?.sections("city", c, "land") ?? [];
   const pill = [`<span class="pill" style="border-color:${KREIS_COLORS[c.kreis]};color:${KREIS_COLORS[c.kreis]}">${esc(k.name)}</span>`];
   if (c.capital) pill.push(`<span class="pill gold">Landeshauptstadt</span>`);
   else if (k.seat === c.id) pill.push(`<span class="pill gold">Kreisstadt</span>`);
   if (c.type === "Stadt") pill.push(`<span class="pill">Stadt</span>`);
-  if (c.central) pill.push(`<span class="pill" title="${esc(c.central_partner ? `Doppelzentrum ${c.central_partner}` : "Zentraler Ort laut Regional- bzw. Landesentwicklungsplan")}">${esc(c.central)}</span>`);
+  for (const b of badges) pill.push(`<span class="pill" title="${esc(b.title ?? b.name)}">${esc(b.label)}</span>`);
   if (c.profile) pill.push(`<span class="pill" title="Branchenschwerpunkt der Arbeitsplätze">${esc(c.profile)}</span>`);
   if (daypop > 1.15) pill.push(`<span class="pill red">Arbeitsort</span>`); else if (daypop && daypop < 0.8) pill.push(`<span class="pill">Wohnort</span>`);
 
@@ -97,7 +107,7 @@ export function cityPanel(app, c, cur) {
     ${wonders.length ? `<section><h3>Wunder &amp; Sitze <small>${wonders.length}</small></h3><div class="bars">${wonders.map(x => `<button class="linkish" data-wonder="${x.id}" style="text-align:left">${esc(x.name)} <span class="src">· ${esc(x.kind_label)}</span></button>`).join("")}</div></section>` : ""}
     ${res.length ? `<section><h3>Ressourcen</h3><div class="chips-row">${res.map(r => `<span class="pill">${esc(app.layers.resTypes.get(r.type)?.name ?? r.type)}${r.value ? " · " + fmt(r.value, r.value < 10 ? 1 : 0) + " " + r.unit : ""}</span>`).join("")}</div></section>` : ""}
     <section><button class="chip" data-cityview>${icon("map")} Stadtansicht öffnen</button></section>
-    ${srcLine(app, ["gv_isys", "ba_gemband", "pendleratlas", ...(c.central ? [c.central_level <= 2 ? "lep_bw" : "regionalplan"] : [])])}`;
+    ${srcLine(app, ["gv_isys", "ba_gemband", "pendleratlas", ...badges.flatMap(b => b.source ?? [])])}`;
 
   const empRes = c.emp_res;
   const people = `
@@ -170,12 +180,8 @@ export function cityPanel(app, c, cur) {
     ${c.land_settlement != null ? `<section><h3>Amtliche Flächennutzung <small>31.12.2024</small></h3><div class="bars">
       ${bar("Siedlung", c.land_settlement, 1, fmtPct(c.land_settlement, 0), "#a69684")}${bar("Verkehr", c.land_traffic, 1, fmtPct(c.land_traffic, 0), "#d8ccb0")}${bar("Vegetation", c.land_vegetation, 1, fmtPct(c.land_vegetation, 0), "#76984a")}${bar("Gewässer", c.land_water ?? 0, 1, fmtPct(c.land_water ?? 0, 1), "#3b7a9c")}</div></section>` : ""}
     ${c.wine_ha ? `<p>${fmtInt(c.wine_ha)} ha Rebfläche${c.orchard_ha ? ` und ${fmtInt(c.orchard_ha)} ha Streuobst` : ""} laut OSM.</p>` : ""}
-    ${c.rp_settlement ? `<section><h3>Regionalplan <small>${esc(c.rp_settlement === "Siedlungsbereich" ? "Siedlungsbereich: verstärktes Wachstum" : "Eigenentwicklung: nur eigener Bedarf")}</small></h3>
-      <div class="bars">${bar("Grünzug", c.rp_green_share, 1, fmtPct(c.rp_green_share, 0), "#5e9a3e")}</div>
-      ${c.rp_pv_ha ? `<p>${fmtInt(c.rp_pv_ha)} ha Vorbehaltsgebiet für Solarparks.</p>` : ""}
-      ${c.rp_housing_focus ? `<p>Schwerpunkt Wohnungsbau: ${c.rp_housing_focus.map(esc).join(", ")}</p>` : ""}
-      ${c.rp_industry_focus ? `<p>Schwerpunkt Gewerbe: ${c.rp_industry_focus.map(esc).join(", ")}</p>` : ""}</section>` : ""}
-    ${srcLine(app, ["copdem", "worldcover", "genesis", "mastr", "osm", ...(c.rp_settlement ? ["regionalplan"] : [])])}`;
+    ${landExt.map(sectionBlock).join("")}
+    ${srcLine(app, ["copdem", "worldcover", "genesis", "mastr", "osm", ...landExt.flatMap(s => s.sources ?? [])])}`;
 
   return head(`Gemeinde · ${esc(c.type)}`, c.name, `${fmtInt(c.population)} Einwohner · AGS ${c.id}`, `<div class="chips-row" style="margin-top:8px">${pill.join("")}</div>`) + t.html +
     `<div class="panel-body">${section("overview", t.cur, overview)}${section("people", t.cur, people)}${section("work", t.cur, work)}${section("politics", t.cur, politics)}${section("land", t.cur, land)}</div>`;

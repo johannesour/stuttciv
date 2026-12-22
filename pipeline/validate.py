@@ -39,15 +39,17 @@ for l in lenses["lenses"]:
     ok(l["source"] in src_ids, f"Linse {l['id']}: Quelle {l['source']} fehlt in sources.json")
 
 # Zentrale Orte (Regionalplan + LEP)
+rp = L("regionalplan")["gemeinden"]
+ok(set(rp) == {c["id"] for c in cities}, "Regionalplan: Gemeindeschlüssel passen nicht zu cities.json")
 cen = {}
-for c in cities:
-    if c.get("central"):
-        cen[c["central"]] = cen.get(c["central"], 0) + 1
+for p in rp.values():
+    if p.get("central"):
+        cen[p["central"]] = cen.get(p["central"], 0) + 1
 ok(cen == {"Oberzentrum": 1, "Mittelzentrum": 18, "Unterzentrum": 12, "Kleinzentrum": 30}, f"Zentrale Orte: {cen}")
-ok(st.get("central") == "Oberzentrum", "Stuttgart ist kein Oberzentrum")
-ok(sum(c.get("rp_settlement") == "Siedlungsbereich" for c in cities) == 89, "Siedlungsbereiche: nicht 89")
-ok(all(0 <= c.get("rp_green_share", -1) <= 1 for c in cities), "Grünzug-Anteil fehlt oder liegt außerhalb 0–1")
-ok(1800 < sum(c.get("rp_pv_ha", 0) for c in cities) < 2800, "PV-Vorbehaltsgebiete: Summe unplausibel")
+ok(rp.get(st["id"], {}).get("central") == "Oberzentrum", "Stuttgart ist kein Oberzentrum")
+ok(sum(p.get("settlement") == "Siedlungsbereich" for p in rp.values()) == 89, "Siedlungsbereiche: nicht 89")
+ok(all(0 <= p.get("green_share", -1) <= 1 for p in rp.values()), "Grünzug-Anteil fehlt oder liegt außerhalb 0–1")
+ok(1800 < sum(p.get("pv_ha", 0) for p in rp.values()) < 2800, "PV-Vorbehaltsgebiete: Summe unplausibel")
 
 # Quellen
 for s_ in sources:
@@ -61,6 +63,11 @@ for c in cities:
 ok(0.75 < region["turnout"] < 0.9, f"Wahlbeteiligung unplausibel: {region['turnout']}")
 com = L("commuters")
 ok(com["routes"][0]["to"] == "08111000", "Größter Pendlerstrom führt nicht nach Stuttgart")
+
+# Manifest: genau die vorhandenen Dateien, mit aktueller Größe
+man = L("manifest")["files"]
+have = {p.name: p.stat().st_size for p in OUT.glob("*.json") if p.name != "manifest.json"}
+ok({f["file"]: f["bytes"] for f in man.values()} == have, "manifest.json ist veraltet: build_manifest.py ausführen")
 
 if err:
     print("✗ " + "\n✗ ".join(err))

@@ -13,6 +13,9 @@ from common import OUT, write_json
 world = json.loads((OUT / "world.json").read_text())
 cities = json.loads((OUT / "cities.json").read_text())
 kreise = json.loads((OUT / "kreise.json").read_text())
+_rp = OUT / "regionalplan.json"
+RP = json.loads(_rp.read_text())["gemeinden"] if _rp.exists() else {}
+rp = lambda c: RP.get(c["id"], {})
 
 R_SEQ = ["#1a1f2b", "#2e3b5c", "#3f6f8f", "#5ea7a0", "#b9cf7a", "#f2d14b"]          # Nacht → Gelb
 R_WARM = ["#1c1a17", "#4a2c2a", "#8a3b33", "#c76a3a", "#e8a94a", "#f6e3a1"]
@@ -153,28 +156,29 @@ if any(c.get("profile") for c in cities):
                   "Branchenschwerpunkt der Arbeitsplätze: Ein Bereich zählt als Schwerpunkt, wenn sein Anteil mindestens 1,2-mal so hoch ist wie in der Region (Standortquotient). Werkbank = Produzierendes Gewerbe.",
                   "svb_bw", ramp=["#e08a3c", "#5aa9e6", "#b07ce8", "#8a8f96"], categories=PROFILES, domain=[0, 3]))
 CENTRAL = ["Oberzentrum", "Mittelzentrum", "Unterzentrum", "Kleinzentrum", "kein zentraler Ort"]
-if any(c.get("central") for c in cities):
-    L.append(lens("central", "people", "Zentrale Orte", [CENTRAL.index(c.get("central") or CENTRAL[-1]) for c in cities], "", "cat",
+if any(v.get("central") for v in RP.values()):
+    L.append(lens("central", "people", "Zentrale Orte", [CENTRAL.index(rp(c).get("central") or CENTRAL[-1]) for c in cities], "", "cat",
                   "Zentralitätsstufe laut Raumordnung: Wo sich Versorgung, Behörden, Schulen und Handel für das Umland bündeln sollen. "
                   "Unter- und Kleinzentren legt der Regionalplan Stuttgart fest, Ober- und Mittelzentren der Landesentwicklungsplan 2002. "
                   "Doppelzentren wie Böblingen/Sindelfingen teilen sich eine Funktion.",
                   "regionalplan", ramp=["#f2d14b", "#e8873a", "#5ea7a0", "#3f6f8f", "#2a2f3a"], categories=CENTRAL, domain=[0, len(CENTRAL) - 1]))
 SETTLE = ["Siedlungsbereich mit Schwerpunkt", "Siedlungsbereich", "Eigenentwicklung mit Schwerpunkt", "Eigenentwicklung"]
-if any(c.get("rp_settlement") for c in cities):
+if any(v.get("settlement") for v in RP.values()):
     def settle(c):
-        if not c.get("rp_settlement"):
+        p = rp(c)
+        if not p.get("settlement"):
             return None
-        focus = bool(c.get("rp_housing_focus") or c.get("rp_industry_focus"))
-        return SETTLE.index(c["rp_settlement"] + (" mit Schwerpunkt" if focus else ""))
+        focus = bool(p.get("housing_focus") or p.get("industry_focus"))
+        return SETTLE.index(p["settlement"] + (" mit Schwerpunkt" if focus else ""))
     L += [
-        lens("greenbelt", "land", "Regionale Grünzüge", g("rp_green_share"), "%", "pct",
+        lens("greenbelt", "land", "Regionale Grünzüge", g("green_share", lambda c: rp(c)["green_share"]), "%", "pct",
              "Anteil der Gemeindefläche in Regionalen Grünzügen und Grünzäsuren. Dort ist neue Bebauung grundsätzlich ausgeschlossen (Ziel der Raumordnung, Regionalplan Stuttgart). "
              "In der ganzen Region sind es rund 72 % der Fläche.", "regionalplan", ramp=R_GREEN, domain=[0.3, 1], higher="neutral"),
         lens("settlement", "land", "Siedlungsentwicklung", [settle(c) for c in cities], "", "cat",
              "Wo der Regionalplan Wachstum vorsieht: Siedlungsbereiche sollen verstärkt Wohnungen und Gewerbe aufnehmen, die übrigen Gemeinden sind auf Eigenentwicklung für den eigenen Bedarf beschränkt. "
              "Schwerpunkt heißt: Hier liegt ein regionalbedeutsamer Schwerpunkt für Wohnungsbau oder für Industrie, Gewerbe und Dienstleistungen.",
              "regionalplan", ramp=["#f2d14b", "#c76a3a", "#5ea7a0", "#2a2f3a"], categories=SETTLE, domain=[0, len(SETTLE) - 1]),
-        lens("pvreserve", "energy", "Flächen für Solarparks", g("rp_pv_ha"), "ha", "int",
+        lens("pvreserve", "energy", "Flächen für Solarparks", g("pv_ha", lambda c: rp(c)["pv_ha"]), "ha", "int",
              "Vorbehaltsgebiete für regionalbedeutsame Freiflächen-Photovoltaik in Hektar (Regionalplan Stuttgart). Dort hat Solarenergie bei der Abwägung besonderes Gewicht. 0 heißt: keine Fläche ausgewiesen.",
              "regionalplan", ramp=["#1b1d22", "#5a4a1a", "#c9a23a", "#f6e3a1"], higher="good"),
     ]

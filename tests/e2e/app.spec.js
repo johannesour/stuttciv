@@ -150,6 +150,28 @@ test.describe("Civ-Look", () => {
     if (!isMobile(page)) { await page.keyboard.press("Escape"); await expect(p).toBeHidden(); }
   });
 
+  test("Regionalplan erscheint in beiden Looks", async ({ page }) => {
+    await open(page, { hash: "#ludwigsburg" });
+    const p = page.locator("#panel");
+    await expect(p.locator(".pill", { hasText: "Mittelzentrum" })).toHaveCount(1);   // im flachen Querformat per CSS ausgeblendet
+    await p.locator('[role="tab"][data-t="land"]').click();
+    await expect(p.locator("section", { hasText: "Regionalplan" }).first()).toContainText("Grünzug");
+    await page.locator('#look-switch [data-look="scifi"]').click();
+    const d = page.locator("#scifi .sf-dossier");
+    await expect(d).toContainText("Mittelzentrum");
+    await expect(d).toContainText("Siedlungsbereich");
+    await expect(d).toContainText("Geoportal Raumordnung");
+  });
+
+  test("Karte läuft auch ohne die Daten einer Erweiterung", async ({ page }) => {
+    await page.route(/\/data\/regionalplan\.json$/, r => r.fulfill({ status: 404, body: "" }));
+    await open(page, { hash: "#ludwigsburg" });
+    const p = page.locator("#panel");
+    await expect(p).toContainText("Ludwigsburg");
+    await expect(p).not.toContainText("Mittelzentrum");
+    expect(await canvasInk(page, "#map")).toBeGreaterThan(40);
+  });
+
   test("Deeplink mit Linse, Zurück stellt die vorige Auswahl wieder her", async ({ page }) => {
     await open(page, { hash: "#ludwigsburg&linse=daypop" });
     const p = page.locator("#panel");

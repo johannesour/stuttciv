@@ -21,6 +21,17 @@ test("alle JSON-Dateien sind gültig und nicht leer", () => {
   }
 });
 
+test("Manifest nennt genau die vorhandenen Dateien", () => {
+  const { files } = L("manifest");
+  const have = readdirSync(D).filter(f => f.endsWith(".json") && f !== "manifest.json").sort();
+  assert.deepEqual(Object.values(files).map(f => f.file).sort(), have);
+  for (const n of ["world", "cities", "kreise", "region"]) assert.equal(files[n].load, "core", n);
+  for (const f of Object.values(files)) {
+    assert.ok(["core", "start", "feature", "lazy"].includes(f.load), f.file);
+    assert.equal(readFileSync(new URL(f.file, D)).length, f.bytes, `${f.file}: Größe`);
+  }
+});
+
 test("Gemeinden und Region sind plausibel", () => {
   const cities = L("cities"), region = L("region");
   assert.equal(cities.length, 179);

@@ -1,4 +1,4 @@
-"""Festlegungen des Regionalplans je Gemeinde → raw/stats_regionalplan.json
+"""Festlegungen des Regionalplans je Gemeinde → site/data/regionalplan.json
 
 Zentrale Orte:
 
@@ -30,7 +30,7 @@ import geopandas as gpd
 from shapely.geometry import Point, Polygon
 from shapely.ops import unary_union
 
-from common import RAW, KREISE, register
+from common import RAW, KREISE, register, write_json
 
 NS = {"xplan": "http://www.xplanung.de/xplangml/6/0", "gml": "http://www.opengis.net/gml/3.2"}
 # XPlanung 6.0, RP_ZentralerOrtTypen
@@ -127,12 +127,12 @@ def main():
     pv = area_by_gem([g for k, _, t, _, g in objs if k == "RP_ErneuerbareEnergie" and t == "2000"])
     for a, g in gem.geometry.items():
         v = out.setdefault(a, {})
-        v["rp_green_share"] = round(green[a] / g.area, 4)
-        v["rp_pv_ha"] = round(pv[a] / 1e4, 1)
+        v["green_share"] = round(green[a] / g.area, 4)
+        v["pv_ha"] = round(pv[a] / 1e4, 1)
 
     # Siedlungsentwicklung
     for a in gem.index:
-        out[a]["rp_settlement"] = "Eigenentwicklung"
+        out[a]["settlement"] = "Eigenentwicklung"
     for kind, gid, typ, text, g in objs:
         if kind not in ("RP_WohnenSiedlung", "RP_IndustrieGewerbe"):
             continue
@@ -148,15 +148,16 @@ def main():
             if by_name[want] != ags:
                 print(f"  Hinweis: Siedlungsbereich {text} liegt in {gem.GEN[ags]}, zugeordnet nach Name")
                 ags = by_name[want]
-            out[ags]["rp_settlement"] = "Siedlungsbereich"
+            out[ags]["settlement"] = "Siedlungsbereich"
         else:
-            focus = "rp_housing_focus" if kind == "RP_WohnenSiedlung" else "rp_industry_focus"
+            focus = "housing_focus" if kind == "RP_WohnenSiedlung" else "industry_focus"
             hit = [a for a, gg in gem.geometry.items() if gg.intersects(g) and gg.intersection(g).area >= MIN_SHARE * g.area]
             if not hit:
                 raise SystemExit(f"{gid} ({text}): in keiner Gemeinde")
             for a in hit:
                 out[a].setdefault(focus, []).append(text.replace('"', "„", 1).replace('"', "“", 1))
-    (RAW / "stats_regionalplan.json").write_text(json.dumps(out, ensure_ascii=False))
+    (RAW / "stats_regionalplan.json").unlink(missing_ok=True)   # frühere Ausgabe, build_cities.py würde sie sonst einmischen
+    write_json("regionalplan.json", {"gemeinden": dict(sorted(out.items()))})
     register("lep_bw", "https://www.region-stuttgart.org/de/bereiche-aufgaben/regionalplanung/regionalplan/", LEP_CSV,
              title="Landesentwicklungsplan Baden-Württemberg 2002: Ober- und Mittelzentren (nachrichtlich im Regionalplan Stuttgart)",
              publisher="Land Baden-Württemberg, Landesentwicklungsplan 2002",
@@ -165,10 +166,10 @@ def main():
     count = {s: sum(1 for v in out.values() if v.get("central") == s) for s in LEVEL}
     print("  Zentrale Orte: " + ", ".join(f"{n} {s}" for s, n in count.items()))
     v = out.values()
-    print(f"  Grünzüge: Ø {sum(x['rp_green_share'] for x in v) / len(out):.0%} der Fläche, PV-Vorbehalt: {sum(x['rp_pv_ha'] for x in v):.0f} ha in "
-          f"{sum(1 for x in v if x['rp_pv_ha'] > 0)} Gemeinden, Siedlungsbereiche: {sum(x['rp_settlement'] == 'Siedlungsbereich' for x in v)}, "
-          f"mit Wohnbauschwerpunkt: {sum('rp_housing_focus' in x for x in v)}, "
-          f"mit Gewerbeschwerpunkt: {sum('rp_industry_focus' in x for x in v)}")
+    print(f"  Grünzüge: Ø {sum(x['green_share'] for x in v) / len(out):.0%} der Fläche, PV-Vorbehalt: {sum(x['pv_ha'] for x in v):.0f} ha in "
+          f"{sum(1 for x in v if x['pv_ha'] > 0)} Gemeinden, Siedlungsbereiche: {sum(x['settlement'] == 'Siedlungsbereich' for x in v)}, "
+          f"mit Wohnbauschwerpunkt: {sum('housing_focus' in x for x in v)}, "
+          f"mit Gewerbeschwerpunkt: {sum('industry_focus' in x for x in v)}")
 
 
 if __name__ == "__main__":
