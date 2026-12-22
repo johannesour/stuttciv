@@ -1,6 +1,8 @@
 // Sci-Fi-Look: Holo-Leitstand. Hex-Prismen in Schrägansicht, Scan-Modi (alle Linsen), Signaturen, Transitströme, Dossiers.
 // Eigener Renderer mit eigener DOM-Ebene (#scifi); läuft nur, solange der Look aktiv ist.
-import { formatValue } from "./lenses.js";
+import { formatValue, valueAt, normalize, isDiverging, rankOf, ensureValues } from "./core/domain/lens.js";
+import { search } from "./core/domain/search.js";
+import { Grid } from "./hex.js";
 import { icon } from "./icons.js";
 import { sprite, drawSprite, motifOf } from "./sprites.js";
 import { Transit } from "./transit.js";
@@ -9,7 +11,6 @@ import { esc, safeUrl, credit } from "./format.js";
 const nf = d => new Intl.NumberFormat("de-DE", { maximumFractionDigits: d, minimumFractionDigits: d });
 const N0 = nf(0).format, N1 = nf(1).format, N2 = nf(2).format;
 const T = 0.58;                 // Neigung der Projektion (y-Stauchung)
-const SQ3 = Math.sqrt(3);
 const QUICK = [
   { id: "topo", code: "TOP", name: "Geländerelief", short: "Relief" },
   { id: "density", code: "POP", name: "Bevölkerungsdichte", short: "Dichte" },
@@ -41,31 +42,8 @@ const hexToRgb = h => { const n = parseInt(h.slice(1), 16); return [n >> 16, n >
 const RAMPRGB = RAMP.map(hexToRgb), DIVRGB = DIV.map(hexToRgb);
 const rampAt = (stops, t) => { t = clamp(t) * (stops.length - 1); const i = Math.min(stops.length - 2, Math.floor(t)), f = t - i, a = stops[i], b = stops[i + 1]; return [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f, a[2] + (b[2] - a[2]) * f]; };
 const rgb = (c, k = 1, a = 1) => `rgba(${c[0] * k | 0},${c[1] * k | 0},${c[2] * k | 0},${a})`;
-const norm = s => s.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
 const PY = (y, h) => y * T - h;
 const SEARCH_ICON = `<svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M13 13l4.5 4.5" stroke="currentColor" stroke-width="2"/></svg>`;
-
-function makeGrid(g) {
-  const r = g.radius, Wd = SQ3 * r, n = g.cols * g.rows, cx = new Float32Array(n), cy = new Float32Array(n);
-  for (let i = 0; i < n; i++) { const row = (i / g.cols) | 0, col = i % g.cols; cx[i] = Wd * (col + .5 * (row & 1)) + Wd / 2; cy[i] = 1.5 * r * row + r; }
-  const corners = []; for (let k = 0; k < 6; k++) { const a = Math.PI / 180 * (60 * k - 90); corners.push([Math.cos(a) * r, Math.sin(a) * r]); }
-  function neighbor(i, k) {
-    const row = (i / g.cols) | 0, col = i % g.cols, odd = row & 1;
-    const d = odd ? [[1, -1], [1, 0], [1, 1], [0, 1], [-1, 0], [0, -1]][k] : [[0, -1], [1, 0], [0, 1], [-1, 1], [-1, 0], [-1, -1]][k];
-    const cc = col + d[0], rr = row + d[1];
-    return cc < 0 || rr < 0 || cc >= g.cols || rr >= g.rows ? -1 : rr * g.cols + cc;
-  }
-  function cellAt(x, y) {
-    x -= Wd / 2; y -= r;
-    const q = (SQ3 / 3 * x - y / 3) / r, s = (2 / 3 * y) / r;
-    let rx = Math.round(q), rz = Math.round(s), ry = Math.round(-q - s);
-    const dx = Math.abs(rx - q), dy = Math.abs(ry - (-q - s)), dz = Math.abs(rz - s);
-    if (dx > dy && dx > dz) rx = -ry - rz; else if (dy <= dz) rz = -rx - ry;
-    const row = rz, col = rx + (rz - (rz & 1)) / 2;
-    return row < 0 || row >= g.rows || col < 0 || col >= g.cols ? -1 : row * g.cols + col;
-  }
-  return { n, cx, cy, corners, neighbor, cellAt };
-}
 
 const TEMPLATE = `
 <canvas class="sf-map" aria-label="Holografische Karte der Region Stuttgart, 179 Gemeinden als Hex-Gelände"></canvas>
@@ -143,7 +121,7 @@ export class SciFi {
   build() {
     this.root.innerHTML = TEMPLATE;
     this.cvs = this.q(".sf-map"); this.ctx = this.cvs.getContext("2d");
-    this.grid = makeGrid(this.W.grid);
+    this.grid = new Grid(this.W.grid);
     this.cityById = new Map(this.cities.map(c => [c.id, c]));
     this.citiesByPop = [...this.cities].sort((a, b) => b.population - a.population);
     this.H = this.heightsFor("topo");
@@ -188,34 +166,17 @@ export class SciFi {
   focusCity(c) { this.flyTo(c.x, PY(c.y, this.H[c.cell] || 0), Math.max(this.cam.z, 1.1)); this.showDossier(c); }
 
   // ── Linsen ─────────────────────────────────────────
-  async ensure(l) {
-    if (!l || l.values || !l.file) return true;
-    try { l.values = await fetch(`data/${l.file}`).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); }); return true; }
-    catch (e) { console.error(`Linse ${l.id} konnte nicht geladen werden`, e); return false; }
-  }
-  val(l, i) {
-    if (l.level === "hex") return this.W.owner[i] >= 0 ? l.values[i] : null;
-    const g = this.W.gem[i]; return g >= 0 ? l.values[g] : null;
-  }
-  isDiv(l) { return l && l.center != null; }
-  lensNorm(l, v) {
-    if (v == null || isNaN(v)) return null;
-    const [a, b] = l.domain;
-    if (l.format === "cat") return v / Math.max(1, l.categories.length - 1);
-    if (l.scale === "log") return v <= 0 ? 0 : clamp((Math.log(Math.max(v, a)) - Math.log(a)) / (Math.log(b) - Math.log(a)));
-    return clamp((v - a) / (b - a || 1));
-  }
-  fmt(l, v) { return v == null ? "keine Daten" : formatValue(l, v); }
+  val(l, i) { return valueAt(this.W, l, i); }
   heightsFor(m) {
-    const W = this.W, h = new Float32Array(this.grid.n), owner = W.owner;
-    const l = m === "topo" ? null : this.byLens.get(m), div = this.isDiv(l), cat = l?.format === "cat";
-    for (let i = 0; i < this.grid.n; i++) {
+    const W = this.W, h = new Float32Array(this.grid.N), owner = W.owner;
+    const l = m === "topo" ? null : this.byLens.get(m), div = isDiverging(l), cat = l?.format === "cat";
+    for (let i = 0; i < this.grid.N; i++) {
       if (owner[i] < 0) { h[i] = 0; continue; }
       const base = Math.max(0, (W.elev[i] - 180) * (m === "topo" ? .075 : .018));
       if (!l) { h[i] = W.base[i] === 0 ? 1 : base + 1; continue; }
       const v = this.val(l, i);
       if (cat) { h[i] = v == null ? base + 1 : base + 16; continue; }
-      const t = this.lensNorm(l, v);
+      const t = normalize(l, v);
       h[i] = t == null ? base + 1 : base + 3 + (div ? Math.abs(t - .5) * 2 : t) * 74;
     }
     return h;
@@ -234,8 +195,8 @@ export class SciFi {
     const l = this.lens, v = this.val(l, i);
     if (v == null) return [30, 40, 50];
     if (l.format === "cat") return hexToRgb(l.ramp[v] || "#445566");
-    const t = this.lensNorm(l, v);
-    return this.isDiv(l) ? rampAt(DIVRGB, t) : rampAt(RAMPRGB, t);
+    const t = normalize(l, v);
+    return isDiverging(l) ? rampAt(DIVRGB, t) : rampAt(RAMPRGB, t);
   }
 
   // ── Signaturen ─────────────────────────────────────
@@ -292,7 +253,7 @@ export class SciFi {
     g.fillStyle = "#04070c"; g.fillRect(r[0], r[1], r[2] - r[0], r[3] - r[1]);
     const Cn = grid.corners, owner = W.owner, lw = 1 / k;
     g.beginPath();
-    for (let i = 0; i < grid.n; i++) {
+    for (let i = 0; i < grid.N; i++) {
       if (owner[i] >= 0) continue;
       const x = grid.cx[i], y = grid.cy[i] * T;
       if (x < r[0] - 30 || x > r[2] + 30 || y < r[1] - 30 || y > r[3] + 30) continue;
@@ -300,7 +261,7 @@ export class SciFi {
     }
     g.strokeStyle = "rgba(62,240,255,.07)"; g.lineWidth = Math.max(lw, .8); g.stroke();
     g.lineJoin = "round";
-    for (let i = 0; i < grid.n; i++) {
+    for (let i = 0; i < grid.N; i++) {
       if (owner[i] < 0) continue;
       const x = grid.cx[i], yy = grid.cy[i] * T, h = H[i];
       if (x < r[0] - 30 || x > r[2] + 30 || yy - h > r[3] + 30 || yy < r[1] - 30) continue;
@@ -320,7 +281,7 @@ export class SciFi {
     }
     if (this.mode === "topo") {
       g.fillStyle = "rgba(255,214,120,.9)";
-      for (let i = 0; i < grid.n; i++) {
+      for (let i = 0; i < grid.N; i++) {
         if (owner[i] < 0) continue; const b = W.pct.built[i] || 0; if (b < 12) continue;
         const n = Math.round(b / 9); let s = i * 9301 + 49297;
         for (let j = 0; j < n; j++) {
@@ -359,7 +320,7 @@ export class SciFi {
     for (const pass of [[6, "rgba(255,176,32,.12)", "rgba(62,240,255,.18)"], [1.4, "rgba(255,176,32,.85)", "rgba(62,240,255,.95)"]]) {
       for (const outer of [false, true]) {
         g.beginPath();
-        for (let i = 0; i < grid.n; i++) {
+        for (let i = 0; i < grid.N; i++) {
           if (owner[i] < 0) continue;
           for (let q = 0; q < 6; q++) {
             const j = grid.neighbor(i, q), oj = j < 0 ? -1 : owner[j];
@@ -395,7 +356,7 @@ export class SciFi {
     }
     if (this.anim) {
       const f = Math.min(1, (t - this.anim.t0) / 700), e = f < .5 ? 2 * f * f : 1 - Math.pow(-2 * f + 2, 2) / 2;
-      for (let i = 0; i < grid.n; i++) this.H[i] = this.Hfrom[i] + (this.Htarget[i] - this.Hfrom[i]) * e;
+      for (let i = 0; i < grid.N; i++) this.H[i] = this.Hfrom[i] + (this.Htarget[i] - this.Hfrom[i]) * e;
       this.off.dirty = true; if (f >= 1) this.anim = null;
     }
     if (this.needTerrain() && (this.anim || !this.off.r || t - this.lastRender > 90 || this.off.dirty)) { this.renderTerrain(); this.lastRender = t; }
@@ -572,7 +533,7 @@ export class SciFi {
     if (m === this.mode) return;
     const l = m === "topo" ? null : this.byLens.get(m);
     if (m !== "topo" && !l) return;
-    if (l && !(await this.ensure(l))) return;
+    if (l && !(await ensureValues(l))) return;
     if (l && !this.quick.some(x => x.id === m)) { this.extra = { id: l.id, code: "LNS", name: l.name, short: l.name.split(" ")[0] }; }
     this.mode = m; this.lens = l;
     this.Hfrom = this.H.slice(); this.Htarget = this.heightsFor(m); this.H = this.Hfrom.slice();
@@ -596,17 +557,12 @@ export class SciFi {
       const present = new Set(l.values.filter(v => v != null));
       scale = `<div class="cats">${l.categories.map((c, i) => present.has(i) ? `<span><i style="background:${l.ramp[i]}"></i>${esc(c)}</span>` : "").join("")}</div>`;
     } else {
-      const stops = this.isDiv(l) ? DIV : RAMP;
-      scale = `<div class="bar" style="background:linear-gradient(90deg,${stops.join(",")})"></div><div class="ends"><span>${this.fmt(l, l.domain[0])}</span><span>${this.fmt(l, l.domain[1])}</span></div>`;
+      const stops = isDiverging(l) ? DIV : RAMP;
+      scale = `<div class="bar" style="background:linear-gradient(90deg,${stops.join(",")})"></div><div class="ends"><span>${formatValue(l, l.domain[0])}</span><span>${formatValue(l, l.domain[1])}</span></div>`;
     }
-    const how = l.format === "cat" ? "Farbe = Kategorie." : this.isDiv(l) ? "Säulenhöhe = Abstand von null, Farbe = Richtung." : "Säulenhöhe und Farbe = Messwert.";
+    const how = l.format === "cat" ? "Farbe = Kategorie." : isDiverging(l) ? "Säulenhöhe = Abstand von null, Farbe = Richtung." : "Säulenhöhe und Farbe = Messwert.";
     el.innerHTML = `<div class="lbl">${esc(l.name)}${l.unit ? " · " + esc(l.unit) : ""}</div>${scale}
       <p>${how} ${esc(l.description || "")}${src ? `<br><span class="src">Quelle: ${credit(src)}</span>` : ""}</p>`;
-  }
-  rankOf(l, i) {
-    const v = l.values[i]; if (v == null) return null;
-    let r = 1; for (const x of l.values) if (x != null && x > v) r++;
-    return r;
   }
 
   // ── Dossiers ───────────────────────────────────────
@@ -633,8 +589,8 @@ export class SciFi {
     const i = this.cities.indexOf(c), kreis = this.sectorName(c.kreis);
     const gauges = ["density", "taxpower", "income", "solarpower", "industry", "jobs", "growth"].map(id => {
       const l = this.byLens.get(id); if (!l || !l.values) return "";
-      const v = l.values[i], t = this.lensNorm(l, v), rk = this.rankOf(l, i);
-      return `<button type="button" class="gauge" data-scan="${id}" title="Als Scan anzeigen"><span class="t">${esc(l.name)}</span><span class="n">${this.fmt(l, v)}</span><span class="track"><i style="width:${(t ?? 0) * 100}%"></i></span><span class="rk">${rk ? `RANG ${rk} / ${this.cities.length}` : "KEINE DATEN"}</span></button>`;
+      const v = l.values[i], t = normalize(l, v), rk = rankOf(l.values, v)?.r;
+      return `<button type="button" class="gauge" data-scan="${id}" title="Als Scan anzeigen"><span class="t">${esc(l.name)}</span><span class="n">${formatValue(l, v)}</span><span class="track"><i style="width:${(t ?? 0) * 100}%"></i></span><span class="rk">${rk ? `RANG ${rk} / ${this.cities.length}` : "KEINE DATEN"}</span></button>`;
     }).join("");
     const ts = c.trade_tax_series, vals = ts?.values || [], mx = Math.max(...vals, 1), step = 272 / Math.max(1, vals.length - 1);
     const pts = vals.map((v, j) => `${4 + j * step},${54 - v / mx * 48}`).join(" ");
@@ -749,7 +705,7 @@ export class SciFi {
   }
   closeSearch() { const b = this.q(".sf-search"); if (b) b.hidden = true; }
   runSearch() {
-    const box = this.q(".sf-search"), q = norm(box.querySelector("input").value.trim()), ul = box.querySelector("ul");
+    const box = this.q(".sf-search"), q = box.querySelector("input").value.trim(), ul = box.querySelector("ul");
     if (!q) { this.searchItems = []; ul.innerHTML = ""; return; }
     const pool = [
       ...this.cities.map(c => ({ label: c.name, sub: `KOLONIE · ${N0(c.population)}`, go: () => this.focusCity(c), score: c.population })),
@@ -757,7 +713,7 @@ export class SciFi {
       ...(this.transit?.stops || []).map(st => ({ label: st.name, sub: (st.mode === "s" ? "S-BAHN " : "STADTBAHN ") + this.transit.linesOf(st).map(l => l.ref).join(" "), go: () => { this.sig.transit = true; this.syncToggles(); this.flyTo(st.x, PY(st.y, this.H[this.grid.cellAt(st.x, st.y)] || 0), Math.max(this.cam.z, 1.6)); this.showStop(st); }, score: 1 })),
       ...this.sites.filter(s => ["wonders", "transport", "champions", "research"].includes(s.layer)).map(s => ({ label: s.name, sub: (s.sub || "").toUpperCase(), go: () => { this.sig[s.layer] = true; this.syncToggles(); this.flyTo(...this.siteBase(s), Math.max(this.cam.z, 1.3)); this.showSite(s); }, score: 0 })),
     ];
-    this.searchItems = pool.filter(p => norm(p.label).includes(q)).sort((a, b) => (norm(b.label).startsWith(q) - norm(a.label).startsWith(q)) || b.score - a.score).slice(0, 8);
+    this.searchItems = search(pool, q, 8);
     this.searchIdx = 0; this.renderSearch();
   }
   renderSearch() {
@@ -775,7 +731,7 @@ export class SciFi {
     else if (this.hoverStop) html = `<b>${esc(this.hoverStop.name)}</b><span>${this.hoverStop.mode === "s" ? "S-BAHN" : "STADTBAHN"}</span><div class="badges">${this.transit.badges(this.hoverStop)}</div>`;
     else if (this.hover >= 0 && W.owner[this.hover] >= 0) {
       const c = this.cities[W.gem[this.hover]];
-      html = `<b>${esc(c?.name || "–")}</b><span>${this.lens ? `${esc(this.lens.name)}: ${this.fmt(this.lens, this.val(this.lens, this.hover))}` : `${N0(c?.population ?? 0)} Einwohner · ${N0(W.elev[this.hover])} m`}</span>`;
+      html = `<b>${esc(c?.name || "–")}</b><span>${this.lens ? `${esc(this.lens.name)}: ${formatValue(this.lens, this.val(this.lens, this.hover))}` : `${N0(c?.population ?? 0)} Einwohner · ${N0(W.elev[this.hover])} m`}</span>`;
     }
     if (!html) return this.hideTip();
     tip.innerHTML = html; tip.hidden = false;
@@ -906,7 +862,7 @@ export class SciFi {
     const g = this.cities[W.gem[i]];
     const e = W.grid.e_min + this.grid.cx[i] / 25 * 450, n = W.grid.n_max - this.grid.cy[i] / 25 * 450;
     const land = W.tables.base[W.base[i]] + (W.feat[i] ? " / " + W.tables.feat[W.feat[i]] : "");
-    const val = this.lens ? " · " + this.fmt(this.lens, this.val(this.lens, i)) : "";
+    const val = this.lens ? " · " + formatValue(this.lens, this.val(this.lens, i)) : "";
     el.textContent = `SONDE · ZELLE ${i} · E ${N1(e / 1000)} N ${N1(n / 1000)} km · ${N0(W.elev[i])} m · ${g ? g.name.toUpperCase() : "–"} · ${land}${val}`;
   }
 }

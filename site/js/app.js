@@ -8,6 +8,7 @@ import { modals } from "./modals.js";
 import { CityView } from "./cityview.js";
 import { sameSel } from "./core/store.js";
 import { bindUrl } from "./core/urlstate.js";
+import { search } from "./core/domain/search.js";
 
 export class App {
   constructor(d) {
@@ -84,22 +85,19 @@ export class App {
   wireSearch() {
     const inp = document.getElementById("search-input"), ul = document.getElementById("search-results");
     let items = [], idx = 0;
-    const norm = s => s.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
     const render = () => {
       ul.innerHTML = items.map((it, i) => `<li role="option" aria-selected="${i === idx}" data-i="${i}"><span>${esc(it.label)}</span><small>${esc(it.sub)}</small></li>`).join("");
       ul.hidden = !items.length;
     };
     inp.addEventListener("input", () => {
-      const q = norm(inp.value.trim());
       idx = 0;
-      if (!q) { items = []; render(); return; }
+      if (!inp.value.trim()) { items = []; render(); return; }
       const pool = [
         ...this.cities.map(c => ({ label: c.name, sub: `${fmtShort(c.population)} · ${this.kreise[c.kreis].short}`, go: () => this.openCity(c), score: c.population })),
         ...this.kreise.map((k, i) => ({ label: k.name, sub: k.ags === "08111" ? "Stadtkreis" : "Landkreis", go: () => this.openKreis(i), score: 1e7 })),
         ...this.layers.searchables(),
       ];
-      items = pool.filter(p => norm(p.label).includes(q))
-        .sort((a, b) => (norm(b.label).startsWith(q) - norm(a.label).startsWith(q)) || b.score - a.score).slice(0, 9);
+      items = search(pool, inp.value, 9);
       render();
     });
     inp.addEventListener("keydown", e => {

@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { esc, safeUrl, safeColor, slug, fmtShort, fmtPct, fmt } from "../../site/js/format.js";
 import { Grid } from "../../site/js/hex.js";
 import { Camera } from "../../site/js/camera.js";
-import { formatValue, rampColor } from "../../site/js/lenses.js";
+import { formatValue, rampColor } from "../../site/js/core/domain/lens.js";
 import { Transit } from "../../site/js/transit.js";
 import { ART, motifOf } from "../../site/js/sprites.js";
 

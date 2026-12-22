@@ -2,6 +2,7 @@
 import { fmt, fmtInt, fmtShort, fmtPct, esc, safeUrl, credit } from "./format.js";
 import { icon } from "./icons.js";
 import { KREIS_COLORS } from "./terrain.js";
+import { rankOf as rankIn } from "./core/domain/lens.js";
 
 const PARTY = [["cdu", "CDU", "#a3a8ae"], ["afd", "AfD", "#1f8bd4"], ["spd", "SPD", "#d9252a"], ["gruene", "Grüne", "#4c9a2a"], ["linke", "Linke", "#b5137a"], ["fdp", "FDP", "#f2c500"], ["bsw", "BSW", "#7b2450"], ["fw", "Freie Wähler", "#f08a1a"], ["other", "Andere", "#7d838b"]];
 const SECT = [["A", "Land- und Forstwirtschaft", "var(--y-food)"], ["BE", "Industrie (ohne Bau)", "var(--y-prod)"], ["F", "Baugewerbe", "#c9a074"], ["GJ", "Handel, Verkehr, Gastgewerbe, IT", "#5aa9e6"], ["KN", "Finanzen, Immobilien, Unternehmensdienste", "var(--y-gold)"], ["OT", "Öffentliche und sonstige Dienste", "var(--y-cul)"]];
@@ -39,10 +40,9 @@ const srcLine = (app, ids) => {
   return s.length ? `<p class="src">Quellen: ${s.map(credit).filter((v, i, a) => a.indexOf(v) === i).join(" · ")}</p>` : "";
 };
 
-function rankOf(app, c, key) {
-  const vals = app.cities.filter(x => x[key] != null).sort((a, b) => b[key] - a[key]);
-  return { r: vals.indexOf(c) + 1, n: vals.length };
-}
+// Rang einer Gemeinde bzw. eines Kreises bei einer Kennzahl (1 = höchster Wert)
+const rankOf = (app, c, key) => rankIn(app.cities.map(x => x[key]), c[key]) ?? { r: "–", n: app.cities.length };
+const kreisRank = (app, k, key) => rankIn(app.kreise.map(x => x[key]), k[key])?.r ?? "–";
 const per = (a, b) => (a != null && b) ? a / b : null;
 
 function voteBlock(v, ref, title) {
@@ -225,7 +225,7 @@ export function kreisPanel(app, ki) {
   const k = app.kreise[ki], reg = app.region;
   const cs = app.cities.filter(c => c.kreis === ki).sort((a, b) => b.population - a.population);
   const t = tabs([["overview", "Überblick"], ["economy", "Wirtschaft"], ["politics", "Politik"], ["places", "Gemeinden"]], app.lastTab);
-  const gdpR = [...app.kreise].sort((a, b) => b.gdp - a.gdp).indexOf(k) + 1;
+  const gdpR = kreisRank(app, k, "gdp");
   const lr = k.landrat ?? (k.ags === "08111" ? app.byId.get("08111000")?.mayor : null);
   const overview = `
     ${person(k.ags === "08111" ? "Oberbürgermeister" : (lr?.title ?? "Landrat"), lr)}
@@ -237,7 +237,7 @@ export function kreisPanel(app, ki) {
       ${k.students != null ? kpi("Studierende", fmtInt(k.students), "WS 2024/25") : ""}
       ${k.overnights != null ? kpi("Übernachtungen", fmtShort(k.overnights), "2024") : ""}
     </div>
-    <div class="ranks">${seal([...app.kreise].sort((a, b) => b.population - a.population).indexOf(k) + 1, 6, "Einwohner")}${seal(gdpR, 6, "BIP")}${seal([...app.kreise].sort((a, b) => b.income_per_capita - a.income_per_capita).indexOf(k) + 1, 6, "Einkommen")}${seal([...app.kreise].sort((a, b) => b.density - a.density).indexOf(k) + 1, 6, "Dichte")}</div>
+    <div class="ranks">${seal(kreisRank(app, k, "population"), 6, "Einwohner")}${seal(gdpR, 6, "BIP")}${seal(kreisRank(app, k, "income_per_capita"), 6, "Einkommen")}${seal(kreisRank(app, k, "density"), 6, "Dichte")}</div>
     <section><h3>Größte Gemeinden</h3><div class="bars">${cs.slice(0, 8).map(c => `<div class="bar"><button class="linkish lbl" data-city="${c.id}" style="text-align:left">${esc(c.name)}</button><span class="t"><i style="width:${100 * c.population / cs[0].population}%;--c:${KREIS_COLORS[ki]}"></i></span><span class="n">${fmtShort(c.population)}</span></div>`).join("")}</div></section>
     ${srcLine(app, ["gv_isys", "vgrdl"])}`;
   const economy = `
