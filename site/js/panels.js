@@ -1,5 +1,6 @@
 // Inhalte der Seitenpanels
 import { fmt, fmtInt, fmtShort, fmtPct, esc, safeUrl, safeColor, credit } from "./format.js";
+import { wonderFacts } from "./core/domain/wonder.js";
 import { icon } from "./icons.js";
 import { KREIS_COLORS } from "./terrain.js";
 import { rankOf as rankIn } from "./core/domain/lens.js";
@@ -275,15 +276,10 @@ export function regionPanel(app) {
 
 // ── Wunder ───────────────────────────────────────────────────────────────────
 export function wonderPanel(app, w) {
-  const c = app.byId.get(w.city), m = w.metrics ?? {};
+  const c = app.byId.get(w.city);
   const rule = app.wonders.rules.find(r => r.kind === w.kind);
-  const k = [];
-  if (m.employees) k.push(kpi("Beschäftigte", fmtShort(m.employees.value), m.employees.year ? "Stand " + m.employees.year : "weltweit"));
-  if (m.students) k.push(kpi("Studierende", fmtShort(m.students.value), m.students.year ? "Stand " + m.students.year : ""));
-  if (m.visitors) k.push(kpi("Besucher", fmtShort(m.visitors.value), "im Jahr " + m.visitors.year));
-  if (m.revenue) k.push(kpi("Umsatz", fmtShort(m.revenue.value) + " €", m.revenue.year ? "Stand " + m.revenue.year : ""));
-  if (m.inception) k.push(kpi(w.kind === "company" ? "Gegründet" : "Seit", esc(m.inception), ""));
-  if (m.height_m) k.push(kpi("Höhe", fmtInt(m.height_m) + " m", ""));
+  const note = f => f.key === "visitors" ? `im Jahr ${f.year ?? "k. A."}` : f.year ? `Stand ${f.year}` : f.key === "employees" ? "weltweit" : "";
+  const k = wonderFacts(w).map(f => kpi(f.label, esc(f.value), esc(note(f))));
   return head(esc(w.kind_label), w.name, esc(w.desc)) + `<div class="panel-body">
     ${k.length ? `<div class="kpis">${k.join("")}</div>` : ""}
     ${c ? `<p>Liegt in <button class="linkish" data-city="${c.id}">${esc(c.name)}</button> (${esc(app.kreise[c.kreis].name)}).</p>` : ""}

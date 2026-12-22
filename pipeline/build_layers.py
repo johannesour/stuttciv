@@ -308,8 +308,9 @@ for f in osm["military"]:
     x, y = px(*centroid(g))
     if a < 8 or not name or not in_region(x, y):
         continue
+    # Ohne Betreiber in OSM bleibt operator null, die Oberfläche zeigt „k. A.“
     us = bool(re.search(r"Barracks|Patch|Kelley|Robinson|US ", name))
-    mil.append({"name": name, "x": x, "y": y, "area_ha": round(a), "operator": "US-Streitkräfte" if us else (t.get("operator") or "Bundeswehr"),
+    mil.append({"name": name, "x": x, "y": y, "area_ha": round(a), "operator": "US-Streitkräfte" if us else t.get("operator"),
                 "us": us, "city": city_of_cell(cell_of(x, y))})
 write_json("military.json", {"sites": mil, "sources": ["osm"],
                              "note": "Benannte Militärflächen ab 8 ha aus OSM. In Stuttgart sitzen die US-Kommandos EUCOM (Patch Barracks) und AFRICOM (Kelley Barracks)."})

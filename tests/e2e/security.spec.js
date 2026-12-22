@@ -3,7 +3,7 @@ import { open } from "./helpers.js";
 
 // Präparierte Daten: jeder Anzeigetext bekommt HTML-Payload, jeder Link wird javascript:
 const PAY = `"'><img src=x onerror="window.__xss=1"><svg onload="window.__xss=1">`;
-const TEXT = /^(name|short|title|label|party|branche|town|kind_label|desc|description|note|sub|publisher|used_for|license|fraction|central|central_partner|housing_focus|industry_focus)$/;
+const TEXT = /^(name|short|title|label|party|branche|town|kind_label|desc|description|note|sub|publisher|used_for|license|fraction|operator|central|central_partner|housing_focus|industry_focus)$/;
 const LINK = /^(url|homepage|website|wikipedia|wikidata|profile)$/;
 function poison(o, key = "") {
   if (typeof o === "string") return LINK.test(key) ? "javascript:window.__xss=1" : TEXT.test(key) ? o + PAY : o;
@@ -35,6 +35,11 @@ test.describe("Sicherheit", () => {
     for (let i = 0; i < 25; i++) await page.mouse.move(box.x + box.width * (0.2 + 0.03 * i), box.y + box.height * (0.3 + 0.015 * i));
     await page.locator('#look-switch [data-look="scifi"]').click();
     await page.waitForTimeout(1500);
+    await page.evaluate(() => { const sf = document.querySelector("#scifi"); sf.querySelector('.toggles input[data-t="military"]')?.click(); });
+    await page.locator('#scifi [data-tool="search"]').click();
+    await page.locator("#scifi .sf-search input").fill("Patch Barracks");
+    await page.locator("#scifi .sf-search li").first().click();
+    await expect(page.locator("#scifi .sf-dossier")).toContainText("Betreiber");
     await page.locator('#scifi [data-tool="sources"]').click(); await page.keyboard.press("Escape");
     await page.locator('#scifi [data-tool="search"]').click();
     await page.locator("#scifi .sf-search input").fill("Stutt");

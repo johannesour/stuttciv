@@ -3,6 +3,8 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { valueAt, normalize, colorOf, isDiverging, legendMid, rankOf, ranking, formatValue, ensureValues } from "../../site/js/core/domain/lens.js";
 import { search, normText } from "../../site/js/core/domain/search.js";
+import { wonderFacts } from "../../site/js/core/domain/wonder.js";
+import { readFileSync } from "node:fs";
 
 // Drei Hexes: zwei in Gemeinde 0 bzw. 1, eines außerhalb der Region
 const world = { owner: [0, 0, -1], gem: [0, 1, -1] };
@@ -92,4 +94,15 @@ test("search: Akzente egal, Wortanfang zuerst, dann score, begrenzt", () => {
   assert.equal(search(pool, "  ").length, 0);
   assert.equal(search(pool, "e", 2).length, 2);
   assert.equal(normText("Ébersbach"), "ebersbach");
+});
+
+test("wonderFacts: alle echten Wunder ohne [object Object], Jahr optional", () => {
+  const { wonders } = JSON.parse(readFileSync(new URL("../../site/data/wonders.json", import.meta.url)));
+  for (const w of wonders) for (const f of wonderFacts(w)) {
+    assert.ok(typeof f.value === "string" && !/object|NaN|undefined|null/.test(f.value), `${w.name}: ${f.label} ${f.value}`);
+  }
+  assert.ok(wonders.every(w => wonderFacts(w).length === Object.keys(w.metrics ?? {}).length), "keine Kennzahl fällt weg");
+  assert.deepEqual(wonderFacts({ kind: "company", metrics: { employees: { value: 732, year: "2024" }, revenue: { value: 2e9, year: null }, inception: "1971" } }),
+    [{ key: "employees", label: "Beschäftigte", value: "732", year: "2024" }, { key: "revenue", label: "Umsatz", value: "2,0 Mrd. €", year: null }, { key: "inception", label: "Gegründet", value: "1971", year: null }]);
+  assert.deepEqual(wonderFacts({}), []);
 });

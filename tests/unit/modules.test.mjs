@@ -93,7 +93,7 @@ test("Transit: Farben und Linienbezeichnungen aus Daten werden entschärft", () 
 
 test("Sprites: jedes Motiv aus motifOf existiert in ART", () => {
   const cases = [["wonder", { short: "?", kind: "museum" }], ["resource", { type: "wine" }], ["resource", { type: "?" }], ["startup", { kind: "maker" }],
-    ["military", {}], ["airport", {}], ["port", {}], ["champion", {}], ["institute", { kind: "dlr" }], ["institute", { kind: "hpc" }],
+    ["site", { sprite: "barracks" }], ["site", { sprite: "gibtsnicht" }], ["airport", {}], ["port", {}], ["champion", {}], ["institute", { kind: "dlr" }], ["institute", { kind: "hpc" }],
     ["institute", { kind: "industry" }], ["institute", { short: "WINSENT" }], ["institute", {}], ["unbekannt", {}]];
   for (const [k, it] of cases) assert.ok(ART[motifOf(k, it)], `${k} → ${motifOf(k, it)}`);
 });

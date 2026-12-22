@@ -2,11 +2,12 @@
 // Eigener Renderer mit eigener DOM-Ebene (#scifi); läuft nur, solange der Look aktiv ist.
 import { formatValue, valueAt, normalize, isDiverging, rankOf, ensureValues } from "./core/domain/lens.js";
 import { search } from "./core/domain/search.js";
+import { wonderFacts } from "./core/domain/wonder.js";
 import { Grid } from "./hex.js";
 import { icon } from "./icons.js";
 import { sprite, drawSprite, motifOf } from "./sprites.js";
 import { Transit } from "./transit.js";
-import { esc, safeUrl, credit } from "./format.js";
+import { esc, safeUrl, safeColor, credit } from "./format.js";
 
 const nf = d => new Intl.NumberFormat("de-DE", { maximumFractionDigits: d, minimumFractionDigits: d });
 const N0 = nf(0).format, N1 = nf(1).format, N2 = nf(2).format;
@@ -31,7 +32,6 @@ const SIGNALS = [
   { id: "resources", label: "Ressourcen", hint: "Kraftwerke, Wein, Quellen", on: false },
   { id: "transport", label: "Verkehr", hint: "Bahn, Autobahn, Flughafen", on: false },
   { id: "startups", label: "Gründerorte", hint: "Inkubatoren, Coworking", on: false },
-  { id: "military", label: "Militär", hint: "Kasernen, US-Kommandos", on: false },
 ];
 const WONDER_COLOR = { landmark: "#ffd37a", museum: "#d3a6ff", leisure: "#9fe08a", natural: "#b9e3c6", science: "#7fc8ff", company: "#ffb070" };
 const PARTIES = [["vote_cdu", "CDU", "#7fb2ff"], ["vote_afd", "AfD", "#3ec7ff"], ["vote_gruene", "Grüne", "#7cf08f"], ["vote_spd", "SPD", "#ff5a66"], ["vote_fdp", "FDP", "#ffe066"], ["vote_linke", "Linke", "#ff6fc8"]];
@@ -106,7 +106,9 @@ export class SciFi {
     this.off = { c: document.createElement("canvas"), r: null, k: 0, dirty: true };
     this.sel = null; this.selKind = null; this.hover = -1; this.hoverSite = null; this.anim = null; this.fly = null;
     this.active = false; this.raf = 0; this.lastRender = 0; this.built = false;
-    this.sig = Object.fromEntries(SIGNALS.map(s => [s.id, s.on]));
+    this.ext = hooks.registry?.layers() ?? [];   // Ebenen aus site/js/features/
+    this.signals = [...SIGNALS, ...this.ext];
+    this.sig = Object.fromEntries(this.signals.map(s => [s.id, s.on]));
     this.transit = data.transit ? new Transit(data.transit) : null;
     // Auswahl und Linse kommen aus dem gemeinsamen Store (Adresszeile, Civ-Ansicht)
     hooks.store?.subscribe((st, { changed, meta }) => {
@@ -215,7 +217,7 @@ export class SciFi {
     }
     for (const i of d.research?.institutes || []) if (!wIds.has(i.id)) out.push({ layer: "research", kind: "institute", ref: i, name: i.short, sub: d.research.kinds?.[i.kind] || "Forschung", x: i.x, y: i.y, cell: cellOf(i.x, i.y), color: "#7fc8ff", city: i.city });
     for (const s of d.startups?.items || []) out.push({ layer: "startups", kind: "startup", ref: s, name: s.name, sub: d.startups.kinds?.[s.kind] || "Gründerort", x: s.x, y: s.y, cell: cellOf(s.x, s.y), color: "#9fe08a", city: s.city });
-    for (const m of d.military?.sites || []) out.push({ layer: "military", kind: "military", ref: m, name: m.name, sub: m.us ? "US-Streitkräfte" : (m.operator || "Militär"), x: m.x, y: m.y, cell: cellOf(m.x, m.y), color: "#ff3b4a", city: m.city });
+    for (const l of this.ext) for (const s of l.sites) out.push({ layer: l.id, kind: "site", ref: s, name: s.name, sub: s.sub || l.label, x: s.x, y: s.y, cell: cellOf(s.x, s.y), color: safeColor(s.color.scifi), city: s.city });
     for (const a of d.infrastructure?.airports || []) out.push({ layer: "transport", kind: "airport", ref: a, name: a.name, sub: "Flughafen", x: a.x, y: a.y, cell: cellOf(a.x, a.y), color: "#ffffff", city: a.city, big: true });
     for (const p of d.infrastructure?.ports || []) out.push({ layer: "transport", kind: "port", ref: p, name: p.name, sub: p.type || "Hafen", x: p.x, y: p.y, cell: cellOf(p.x, p.y), color: "#ffffff", city: p.city, big: true });
     this.sites = out;
@@ -520,9 +522,9 @@ export class SciFi {
     el.querySelector(`[aria-pressed="true"]`)?.scrollIntoView({ block: "center" });
   }
   buildToggles() {
-    const avail = { champions: this.d.research?.champions?.length, research: this.d.research?.institutes?.length, transit: this.transit, flow: this.routes.length, lbl: 1, wonders: this.d.wonders, resources: this.d.resources, transport: this.d.infrastructure, startups: this.d.startups, military: this.d.military };
+    const avail = { champions: this.d.research?.champions?.length, research: this.d.research?.institutes?.length, transit: this.transit, flow: this.routes.length, lbl: 1, wonders: this.d.wonders, resources: this.d.resources, transport: this.d.infrastructure, startups: this.d.startups, ...Object.fromEntries(this.ext.map(l => [l.id, 1])) };
     const box = this.q(".toggles");
-    box.innerHTML = SIGNALS.filter(s => avail[s.id]).map(s => `<label><input type="checkbox" data-t="${s.id}" ${this.sig[s.id] ? "checked" : ""}><span>${s.label}<small>${s.hint}</small></span></label>`).join("");
+    box.innerHTML = this.signals.filter(s => avail[s.id]).map(s => `<label><input type="checkbox" data-t="${esc(s.id)}" ${this.sig[s.id] ? "checked" : ""}><span>${esc(s.label)}<small>${esc(s.hint)}</small></span></label>`).join("");
     box.addEventListener("change", e => {
       const id = e.target.dataset.t; if (!id) return;
       this.sig[id] = e.target.checked;
@@ -636,14 +638,13 @@ export class SciFi {
     } else if (s.kind === "wonder") {
       if (r.desc) rows.push(["Beschreibung", r.desc]);
       const wmf = this.wmfOf.get(r.id); if (wmf) rows.push(["Weltmarktführer", `${wmf.branche} (Weltmarktführer-Index)`]);
-      for (const [k, v] of Object.entries(r.metrics || {})) rows.push([{ inception: "Errichtet", height_m: "Höhe", visitors: "Besucher", area_ha: "Fläche", employees: "Beschäftigte", founded: "Gegründet" }[k] || k, k === "height_m" ? `${N0(v)} m` : typeof v === "number" ? N0(v) : v]);
+      for (const f of wonderFacts(r)) rows.push([f.label, f.year ? `${f.value} (${f.year})` : f.value]);
     } else if (s.kind === "resource") {
       if (r.value != null) rows.push(["Leistung", `${N1(r.value)} ${esc(r.unit || s.type?.unit || "")}`]);
       if (r.detail) rows.push(["Details", r.detail]);
       if (s.type?.description) rows.push(["Typ", s.type.description]);
-    } else if (s.kind === "military") {
-      rows.push(["Betreiber", r.operator || (r.us ? "US-Streitkräfte" : "Bundeswehr")]);
-      if (r.area_ha) rows.push(["Fläche", `${N0(r.area_ha)} ha`]);
+    } else if (s.kind === "site") {
+      rows.push(...(r.rows ?? []));
     } else if (s.kind === "startup") {
       if (r.website) rows.push(["Website", `<a href="${safeUrl(r.website)}" target="_blank" rel="noopener">${esc(r.website.replace(/^https?:\/\//, ""))}</a>`]);
     } else if (s.kind === "airport") rows.push(["Klasse", r.hub === "international" ? "Internationaler Flughafen" : r.hub || "Flughafen"]);
@@ -718,7 +719,7 @@ export class SciFi {
       ...this.cities.map(c => ({ label: c.name, sub: `KOLONIE · ${N0(c.population)}`, go: () => this.focusCity(c), score: c.population })),
       ...this.kreise.map((k, i) => ({ label: k.name, sub: "SEKTOR", go: () => this.showSector(i), score: 1e7 })),
       ...(this.transit?.stops || []).map(st => ({ label: st.name, sub: (st.mode === "s" ? "S-BAHN " : "STADTBAHN ") + this.transit.linesOf(st).map(l => l.ref).join(" "), go: () => { this.sig.transit = true; this.syncToggles(); this.flyTo(st.x, PY(st.y, this.H[this.grid.cellAt(st.x, st.y)] || 0), Math.max(this.cam.z, 1.6)); this.showStop(st); }, score: 1 })),
-      ...this.sites.filter(s => ["wonders", "transport", "champions", "research"].includes(s.layer)).map(s => ({ label: s.name, sub: (s.sub || "").toUpperCase(), go: () => { this.sig[s.layer] = true; this.syncToggles(); this.flyTo(...this.siteBase(s), Math.max(this.cam.z, 1.3)); this.showSite(s); }, score: 0 })),
+      ...this.sites.filter(s => ["wonders", "transport", "champions", "research"].includes(s.layer) || s.kind === "site").map(s => ({ label: s.name, sub: (s.sub || "").toUpperCase(), go: () => { this.sig[s.layer] = true; this.syncToggles(); this.flyTo(...this.siteBase(s), Math.max(this.cam.z, 1.3)); this.showSite(s); }, score: 0 })),
     ];
     this.searchItems = search(pool, q, 8);
     this.searchIdx = 0; this.renderSearch();

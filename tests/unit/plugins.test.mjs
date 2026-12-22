@@ -1,9 +1,12 @@
 // Unit-Tests für das Laden nach Manifest und die Schnittstelle für Erweiterungen (ohne Browser)
 import { test, mock } from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { createData, openData } from "../../site/js/core/data.js";
 import { installPlugins } from "../../site/js/core/plugins.js";
 import regionalplan from "../../site/js/features/regionalplan.js";
+import militaer from "../../site/js/features/militaer.js";
+import { ART } from "../../site/js/sprites.js";
 
 const manifest = { files: {
   a: { file: "a.json", load: "core" }, b: { file: "b.json", load: "start" },
@@ -62,6 +65,27 @@ test("plugins: defekte Erweiterungen stören die anderen nicht", () => quiet(asy
   assert.equal(warns.callCount(), 2);
   assert.equal(errors.callCount(), 4, "halb, falsch, doppelt, beim Zeichnen");
 }));
+
+test("plugins: Ebenen, doppelte und unvollständige werden abgelehnt", () => quiet(async ({ errors }) => {
+  const layer = id => api => api.layer({ id, label: id, sites: [] });
+  const r = await installPlugins([plugin("a", layer("x")), plugin("b", layer("x")), plugin("c", api => api.layer({ id: "y" })), plugin("d", layer("z"))], {});
+  assert.deepEqual(r.layers().map(l => [l.id, l.on]), [["x", false], ["z", false]]);
+  assert.equal(errors.callCount(), 2);
+}));
+
+test("militaer: Ebene aus den echten Daten, fehlende Angaben entfallen", async () => {
+  const real = JSON.parse(readFileSync(new URL("../../site/data/military.json", import.meta.url)));
+  const load = async sites => (await installPlugins([async () => ({ default: militaer })], { load: async () => ({ sites }) })).layers()[0];
+  const l = await load(real.sites);
+  assert.equal(l.id, "military"); assert.equal(l.sites.length, real.sites.length);
+  const patch = l.sites.find(s => s.name === "Patch Barracks");
+  assert.deepEqual(patch.rows, [["Betreiber", "US-Streitkräfte"], ["Fläche", "76 ha"]]);
+  assert.ok(l.sites.every(s => ART[s.sprite] && Number.isFinite(s.x) && Number.isFinite(s.y)));
+  assert.deepEqual((await load([{ name: "?", x: 1, y: 2, operator: null }])).sites[0].rows, [["Betreiber", "k. A."]]);
+  assert.equal(patch.flag, "us");
+  const pol = l.sites.find(s => s.name.startsWith("Polizeipräsidium"));
+  assert.deepEqual([pol.sub, pol.flag], ["Betreiber k. A.", null], "kein geratener Betreiber");
+});
 
 test("regionalplan: Quelle je Stufe, 0 ha und fehlende Gemeinden ohne Text", async () => {
   const gemeinden = {

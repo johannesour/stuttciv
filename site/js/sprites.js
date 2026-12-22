@@ -340,7 +340,7 @@ export const ART = {
     d.box(4, 42, 26, 12, 6, "stone", "stone2"); d.gable(4, 42, 26, 6, 6, "slate", "slate2");
     d.box(32, 40, 22, 14, 6, "stone", "stone2"); d.gable(32, 40, 22, 6, 6, "slate", "slate2");
     d.windows(5, 45, 24, 6, 5, 1); d.windows(33, 44, 20, 6, 4, 1);
-    d.flag(40, 26, o?.us ? ["#b22234", "#ffffff", "#3c3b6e"] : ["#1a1a1a", "#dd0000", "#ffce00"]);
+    d.flag(40, 26, { us: ["#b22234", "#ffffff", "#3c3b6e"], de: ["#1a1a1a", "#dd0000", "#ffce00"] }[o?.flag] ?? ["#8f9499", "#b9bdc1", "#8f9499"]);
   },
   aerospace(d) {
     d.ground(26, "stone");
@@ -402,7 +402,7 @@ export function motifOf(kind, it) {
   if (kind === "wonder") return BY_SHORT[it.short] || BY_KIND[it.kind] || "museum";
   if (kind === "resource") return BY_RES[it.type] || "factory";
   if (kind === "startup") return BY_STARTUP[it.kind] || "office";
-  if (kind === "military") return "barracks";
+  if (kind === "site") return ART[it.sprite] ? it.sprite : "museum";   // Orte aus Erweiterungen
   if (kind === "airport") return "airport";
   if (kind === "champion") return "champion";
   if (kind === "institute") return it.kind === "dlr" ? "aerospace" : it.kind === "hpc" ? "datacenter" : /WINSENT/.test(it.short) ? "wind" : it.kind === "industry" ? "hq" : "lab";
@@ -414,7 +414,7 @@ export function motifOf(kind, it) {
 const cache = new Map();
 export function sprite(motif, style, size, accent = "#e8b923", opts) {
   const dpr = Math.min(2, globalThis.devicePixelRatio || 1);
-  const px = Math.round(size), key = `${motif}|${style}|${px}|${accent}|${dpr}|${opts?.us ? 1 : 0}`;
+  const px = Math.round(size), key = `${motif}|${style}|${px}|${accent}|${dpr}|${opts?.flag ?? ""}`;
   let c = cache.get(key);
   if (c) return c;
   const pad = style === "scifi" ? 6 : 2, full = Math.ceil((px + pad * 2) * dpr);

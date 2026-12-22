@@ -186,6 +186,34 @@ test.describe("Civ-Look", () => {
     await expect(page).toHaveURL(/#linse=daypop$/);
   });
 
+  test("Militär: Suchtreffer schaltet Ebene und Schalter ein, in beiden Looks", async ({ page }) => {
+    await open(page);
+    const chip = page.locator('[data-layer="military"]');
+    await expect(chip).toHaveAttribute("aria-pressed", "false");
+    if (isMobile(page)) await page.locator("#topbar .search svg").click();
+    await page.locator("#search-input").fill("Patch Barracks");
+    await page.locator("#search-results li", { hasText: "Militär" }).first().click();
+    await expect(chip).toHaveAttribute("aria-pressed", "true");
+    // Ort wird gezeichnet und liefert seinen Tooltip
+    await expect.poll(() => page.evaluate(() => {
+      const L = window.__stuttciv.app.layers, h = L.hits.find(h => h.m.it.name === "Patch Barracks");
+      return h ? L.tooltip(h.m) : "";
+    })).toContain("76 ha");
+    await page.locator('#look-switch [data-look="scifi"]').click();
+    await page.locator('#scifi [data-tool="search"]').click();
+    await page.locator("#scifi .sf-search input").fill("Kelley");
+    await page.locator("#scifi .sf-search li").first().click();
+    await expect(page.locator("#scifi .sf-dossier")).toContainText("US-Streitkräfte");
+    await expect(page.locator('#scifi .toggles input[data-t="military"]')).toBeChecked();
+  });
+
+  test("Sci-Fi-Dossier zeigt Kennzahlen eines Wunders lesbar", async ({ page }) => {
+    await open(page, { hash: "#wunder-fraunhofer-ipa", look: "scifi" });
+    const d = page.locator("#scifi .sf-dossier");
+    await expect(d).toContainText("732 (2024)");
+    await expect(d).not.toContainText("[object");
+  });
+
   test("Ebenen schalten, Linse färbt die Karte", async ({ page }) => {
     await open(page);
     const chip = page.locator('[data-layer="research"]');

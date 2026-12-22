@@ -12,6 +12,7 @@ test("store meldet nur echte Änderungen, mit Schlüsseln und meta", () => {
   assert.deepEqual(s.set({ sel: { kind: "city", id: "1" } }), ["sel"]);
   assert.deepEqual(s.set({ sel: { kind: "city", id: "1" } }), [], "gleiche Auswahl, neues Objekt");
   assert.deepEqual(s.set({ layers: { a: true } }), [], "Ebenen flach verglichen");
+  assert.throws(() => { s.get().layers.a = false; }, TypeError, "nur über set() änderbar");
   s.set({ lens: "dichte", look: "scifi" }, { source: "url" });
   assert.deepEqual(seen, [["sel", ""], ["lens,look", "url"]]);
   assert.equal(s.get().lens, "dichte");

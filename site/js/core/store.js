@@ -19,8 +19,12 @@ const same = (k, a, b) => {
   return a === b;
 };
 
+// Auch die Werte einfrieren: eine direkte Änderung wie state.layers.x = true liefe an den Abonnenten vorbei und wirft so
+const lock = v => v && typeof v === "object" ? Object.freeze(v) : v;
+const lockAll = o => Object.freeze(Object.fromEntries(Object.entries(o).map(([k, v]) => [k, lock(v)])));
+
 export function createStore(initial = {}) {
-  let state = Object.freeze({ ...initial });
+  let state = lockAll(initial);
   const subs = new Set();
   let depth = 0;
   return {
@@ -30,7 +34,7 @@ export function createStore(initial = {}) {
       const changed = Object.keys(patch).filter(k => !same(k, state[k], patch[k]));
       if (!changed.length) return changed;
       const prev = state;
-      state = Object.freeze({ ...state, ...Object.fromEntries(changed.map(k => [k, patch[k]])) });
+      state = lockAll({ ...state, ...Object.fromEntries(changed.map(k => [k, patch[k]])) });
       if (++depth > 20) { depth = 0; throw new Error("store: Endlosschleife zwischen Abonnenten"); }
       try { for (const fn of [...subs]) fn(state, { prev, changed: new Set(changed), meta }); }
       finally { depth--; }
