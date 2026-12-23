@@ -25,7 +25,7 @@ Danach http://localhost:8417 öffnen.
 Themen liegen als Erweiterungen in `site/js/features/`. Vorlage ist `regionalplan.js`:
 
 1. Ein Pipeline-Skript schreibt `site/data/<name>.json`. In `pipeline/build_manifest.py` kommt der Name zu `FEATURE`.
-2. `site/js/features/<name>.js` nennt die Datei unter `data` und meldet in `install(api, daten)` Kennzeichen (`api.badge`), Panel-Abschnitte (`api.section`), Ebenen mit Orten (`api.layer`) und Sätze für den Berater-Dialog (`api.fact`) an. Beispiele für Ebenen: `militaer.js`, mit Links `gruenderorte.js`, mit Abgleich gegen die Wunder `weltmarktfuehrer.js`, mit Panel-Abschnitt und Beratersätzen `ressourcen.js`. Aufbau und Felder stehen in `site/js/core/plugins.js`.
+2. `site/js/features/<name>.js` nennt die Datei unter `data` und meldet in `install(api, daten)` Kennzeichen (`api.badge`), Panel-Abschnitte (`api.section`), Ebenen mit Orten, Strömen, Wegen oder Liniennetzen (`api.layer`), Beiträge für den Berater-Dialog (`api.fact`, `api.quote`) und Meldungen fürs Laufband (`api.ticker`) an. Beispiele für Ebenen: `militaer.js`, mit Links `gruenderorte.js`, mit Abgleich gegen die Wunder `weltmarktfuehrer.js`, mit Panel-Abschnitt und Beratersätzen `ressourcen.js`, Ströme `pendler.js`, Wege `verkehr.js`, Liniennetz `oepnv.js`. Aufbau und Felder stehen in `site/js/core/plugins.js`.
 3. Eintrag in `site/js/features/index.js`.
 
 Civ- und Sci-Fi-Ansicht zeigen die Beiträge dann von selbst. Linsen kommen weiter aus `pipeline/build_lenses.py`.

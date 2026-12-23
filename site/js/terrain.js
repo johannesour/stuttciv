@@ -7,8 +7,6 @@ const BASE = [
   [196, 176, 96],   // Acker
   [166, 150, 132],  // Stadt
 ];
-const KREIS_COLORS = ["#e8b923", "#5aa9e6", "#c0353a", "#8cc152", "#b07ce8", "#e08a3c"];
-export { KREIS_COLORS };
 
 function mix(a, b, t) { return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t]; }
 const rgb = (c, a = 1) => `rgba(${c[0] | 0},${c[1] | 0},${c[2] | 0},${a})`;

@@ -1,5 +1,6 @@
 // Karten-Renderer: gebackene Gelände-Kacheln je Detailstufe + Live-Ebenen.
-import { Terrain, KREIS_COLORS } from "./terrain.js";
+import { Terrain } from "./terrain.js";
+import { KREIS_COLORS } from "./core/domain/kreis.js";
 
 // Fläche jenseits des Hexgitters: gleiches Nebelgrau wie das Umland, damit Hochformat-Ansichten nicht abgeschnitten wirken
 const OUTSIDE = "#3b3f41";

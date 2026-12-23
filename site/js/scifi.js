@@ -2,6 +2,7 @@
 // Eigener Renderer mit eigener DOM-Ebene (#scifi); läuft nur, solange der Look aktiv ist.
 import { formatValue, valueAt, normalize, isDiverging, rankOf, ensureValues } from "./core/domain/lens.js";
 import { search } from "./core/domain/search.js";
+import { searchPool } from "./core/domain/places.js";
 import { wonderFacts } from "./core/domain/wonder.js";
 import { Grid } from "./hex.js";
 import { icon } from "./icons.js";
@@ -22,13 +23,10 @@ const QUICK = [
   { id: "growth", code: "FLX", name: "Wachstum seit 2022", short: "Wachstum" },
   { id: "vote_gruene", code: "GRN", name: "Grüne Zweitstimmen", short: "Grüne" },
 ];
-const SIGNALS = [
-  { id: "transit", label: "S- & U-Bahn", hint: "VVS-Liniennetz, 25 Linien", on: true },
-  { id: "flow", label: "Transitströme", hint: "Pendler", on: true },
-  { id: "lbl", label: "Kolonie-Kennungen", hint: "Namen", on: true },
-  { id: "wonders", label: "Wunder", hint: "Bauwerke, Museen, Natur", on: true },
-  { id: "transport", label: "Verkehr", hint: "Bahn, Autobahn, Flughafen", on: false },
-];
+const WAYS = {   // Farbe, Breite, ab Zoom, Strichelung
+  motorway: ["rgba(255,176,32,.8)", 1.6, 0, []], primary: ["rgba(255,176,32,.45)", 1, 0, []], secondary: ["rgba(255,176,32,.25)", .6, .6, []],
+  rail: ["rgba(230,200,255,.85)", 1.3, 0, []], branch: ["rgba(230,200,255,.85)", .8, 0, []], tram: ["rgba(255,120,220,.6)", .8, 0, [3, 2]],
+};
 const WONDER_COLOR = { landmark: "#ffd37a", museum: "#d3a6ff", leisure: "#9fe08a", natural: "#b9e3c6", science: "#7fc8ff", company: "#ffb070" };
 const PARTIES = [["vote_cdu", "CDU", "#7fb2ff"], ["vote_afd", "AfD", "#3ec7ff"], ["vote_gruene", "Grüne", "#7cf08f"], ["vote_spd", "SPD", "#ff5a66"], ["vote_fdp", "FDP", "#ffe066"], ["vote_linke", "Linke", "#ff6fc8"]];
 const RAMP = ["#071426", "#0c3157", "#11658a", "#1fb3c4", "#7ff6ff", "#fff3c4", "#ffb020"];
@@ -91,7 +89,6 @@ export class SciFi {
     Object.assign(this, { root, hooks });
     this.W = data.world; this.cities = data.cities; this.R = data.region; this.kreise = data.kreise || [];
     this.d = data;
-    this.routes = data.commuters?.routes || [];
     this.lensData = data.lenses;
     this.L = data.lenses?.lenses || [];
     this.byLens = new Map(this.L.map(l => [l.id, l]));
@@ -100,18 +97,16 @@ export class SciFi {
     this.mode = "topo"; this.lens = null;
     this.cam = { x: 0, y: 0, z: 0.2 };
     this.off = { c: document.createElement("canvas"), r: null, k: 0, dirty: true };
-    this.sel = null; this.selKind = null; this.hover = -1; this.hoverSite = null; this.anim = null; this.fly = null;
+    this.sel = null; this.selKind = null; this.hover = -1; this.hoverSite = null; this.hoverStop = null; this.anim = null; this.fly = null;
     this.active = false; this.raf = 0; this.lastRender = 0; this.built = false;
-    this.ext = hooks.registry?.layers() ?? [];   // Ebenen aus site/js/features/
-    this.byLayer = new Map(this.ext.map(l => [l.id, l]));
-    this.signals = [...SIGNALS, ...this.ext.map(l => ({ ...l, on: l.on.scifi }))];
-    this.sig = Object.fromEntries(this.signals.map(s => [s.id, s.on]));
-    this.transit = data.transit ? new Transit(data.transit) : null;
-    // Auswahl und Linse kommen aus dem gemeinsamen Store (Adresszeile, Civ-Ansicht)
-    hooks.store?.subscribe((st, { changed, meta }) => {
-      if (!this.active || meta.source === "scifi") return;
-      if (changed.has("lens")) this.setMode(st.lens || "topo");
+    this.store = hooks.store; this.layers = hooks.layers; this.registry = hooks.registry;
+    this.nets = new Map(this.layers.ext.filter(l => l.net).map(l => [l.id, { layer: l, net: new Transit(l.net) }]));
+    // Einbahnstraße: Bedienung ändert nur den Store, gezeichnet wird, was der Store meldet
+    this.store.subscribe((st, { changed }) => {
+      if (!this.active || st.look !== "scifi") return;
+      if (changed.has("lens")) this.applyLens(st.lens);
       if (changed.has("sel")) this.applySel(st.sel);
+      if (changed.has("layers")) this.syncToggles();
     });
   }
 
@@ -133,7 +128,7 @@ export class SciFi {
   // ── Öffentliche Schnittstelle ──────────────────────
   get switchSlot() { if (!this.built) this.build(); return this.q(".sf-switch-slot"); }
   async show({ camera } = {}) {
-    const st = this.hooks.store?.get() ?? {}, lensId = st.lens;
+    const st = this.store.get();
     if (!this.built) this.build();
     this.root.hidden = false; this.active = true;
     this.resize();
@@ -143,7 +138,8 @@ export class SciFi {
     this.clock = setInterval(() => this.tick(), 1000); this.tick();
     if (!this.raf) this.raf = requestAnimationFrame(t => this.frame(t));
     this.applySel(st.sel);
-    if ((lensId || "topo") !== this.mode) await this.setMode(lensId || "topo", false);
+    this.syncToggles();
+    await this.applyLens(st.lens, false);
     if (!st.sel && !this.hinted) { this.hinted = true; const h = this.q(".sf-hint"); h.hidden = false; setTimeout(() => { h.hidden = true; }, 6000); }
   }
   hide() {
@@ -152,17 +148,24 @@ export class SciFi {
     return { camera: { x: this.cam.x, y: this.cam.y / T, z: this.cam.z } };
   }
   onResize() { if (!this.active) return; this.resize(); this.off.dirty = true; }
-  // Auswahl aus dem Store anzeigen (ohne Rückmeldung an den Store)
+  on(id) { return this.layers.isOn(id, "scifi"); }
+  select(sel) { this.store.set({ sel }); }
+  // Auswahl aus dem Store anzeigen
   applySel(sel) {
-    if (!this.built) return;
-    const site = sel?.kind === "wonder" ? this.sites.find(s => s.kind === "wonder" && s.ref.id === sel.id) : null;
-    if (sel?.kind === "city" && this.cityById.get(sel.id)) this.showDossier(this.cityById.get(sel.id), false);
-    else if (sel?.kind === "kreis" && this.kreise[sel.id]) this.showSector(sel.id);
-    else if (sel?.kind === "region") this.showRegion();
-    else if (site) this.showSite(site);
-    else this.closeDossier();
+    const place = this.layers.find(sel);
+    switch (sel?.kind) {
+      case "city": if (this.cityById.has(sel.id)) return this.showDossier(this.cityById.get(sel.id)); break;
+      case "kreis": if (this.kreise[sel.id]) return this.showSector(sel.id); break;
+      case "region": return this.showRegion();
+      case "wonder": { const s = this.sites.find(s => s.kind === "wonder" && s.ref.id === sel.id); if (s) return this.showSite(s); break; }
+      case "site": if (place) return this.showSite(this.sites.find(s => s.ref === place.obj)); break;
+      case "stop": if (place) return this.showStop(place.obj, place.layer); break;
+    }
+    this.closeDossier();
   }
-  focusCity(c) { this.flyTo(c.x, PY(c.y, this.H[c.cell] || 0), Math.max(this.cam.z, 1.1)); this.showDossier(c); }
+  focusCity(c) { this.flyTo(c.x, PY(c.y, this.H[c.cell] || 0), Math.max(this.cam.z, 1.1)); this.select({ kind: "city", id: c.id }); }
+  focusSite(s) { this.flyTo(...this.siteBase(s), Math.max(this.cam.z, 1.3)); this.select(this.selOfSite(s)); }
+  selOfSite(s) { return s.kind === "wonder" ? { kind: "wonder", id: s.ref.id } : this.layers.selOf("site", s.ref); }
 
   // ── Linsen ─────────────────────────────────────────
   val(l, i) { return valueAt(this.W, l, i); }
@@ -202,13 +205,11 @@ export class SciFi {
   buildSites() {
     const d = this.d, out = [], cellOf = (x, y) => this.grid.cellAt(x, y);
     for (const w of d.wonders?.wonders || []) out.push({ layer: "wonders", kind: "wonder", ref: w, name: w.name, sub: w.kind_label, x: w.x, y: w.y, cell: w.cell ?? cellOf(w.x, w.y), color: WONDER_COLOR[w.kind] || "#ffd37a", city: w.city });
-    for (const l of this.ext) for (const s of l.sites) out.push({ layer: l.id, kind: "site", ref: s, name: s.short ?? s.name, sub: s.sub || l.label, x: s.x, y: s.y, cell: cellOf(s.x, s.y), color: safeColor(s.color.scifi), city: s.city });
-    for (const a of d.infrastructure?.airports || []) out.push({ layer: "transport", kind: "airport", ref: a, name: a.name, sub: "Flughafen", x: a.x, y: a.y, cell: cellOf(a.x, a.y), color: "#ffffff", city: a.city, big: true });
-    for (const p of d.infrastructure?.ports || []) out.push({ layer: "transport", kind: "port", ref: p, name: p.name, sub: p.type || "Hafen", x: p.x, y: p.y, cell: cellOf(p.x, p.y), color: "#ffffff", city: p.city, big: true });
+    for (const l of this.layers.ext) for (const s of l.sites) out.push({ layer: l.id, kind: "site", ref: s, name: s.short ?? s.name, sub: s.sub || l.label.scifi, x: s.x, y: s.y, cell: cellOf(s.x, s.y), color: safeColor(s.color.scifi), city: s.city });
     this.sites = out;
   }
   siteBase(s) { return [s.x, PY(s.y, s.cell >= 0 ? this.H[s.cell] : 0)]; }
-  visibleSites() { return this.sites.filter(s => this.sig[s.layer]); }
+  visibleSites() { return this.sites.filter(s => this.on(s.layer)); }
 
   // ── Projektion ─────────────────────────────────────
   worldBounds() { return [-60, -110, this.W.width + 60, this.W.height * T + 60]; }
@@ -290,17 +291,14 @@ export class SciFi {
         g.stroke();
       }
     }
-    if (this.sig.transport && this.d.infrastructure) {
-      const inf = this.d.infrastructure, s = Math.max(1, .5 / cam.z);
+    for (const l of this.layers.ext) {
+      if (!l.ways.length || !this.on(l.id)) continue;
+      const s = Math.max(1, .5 / cam.z);
       g.setLineDash([]);
-      for (const rd of inf.roads) {
-        if (rd.c < 2 && cam.z < .6) continue;
-        line(rd.p); g.strokeStyle = rd.c === 3 ? "rgba(255,176,32,.8)" : rd.c === 2 ? "rgba(255,176,32,.45)" : "rgba(255,176,32,.25)";
-        g.lineWidth = (rd.c === 3 ? 1.6 : rd.c === 2 ? 1 : .6) * s; g.stroke();
-      }
-      for (const rl of inf.rail) {
-        line(rl.p); g.strokeStyle = rl.k === "stadtbahn" ? "rgba(255,120,220,.6)" : "rgba(230,200,255,.85)";
-        g.lineWidth = (rl.k === "main" ? 1.3 : .8) * s; g.setLineDash(rl.k === "stadtbahn" ? [3 * s, 2 * s] : []); g.stroke();
+      for (const w of this.layers.ways(l, "scifi")) {
+        const [color, width, minZ, dash] = WAYS[w.kind];
+        if (cam.z < minZ) continue;
+        line(w.p); g.strokeStyle = color; g.lineWidth = width * s; g.setLineDash(dash.map(d => d * s)); g.stroke();
       }
       g.setLineDash([]);
     }
@@ -359,11 +357,12 @@ export class SciFi {
       ctx.closePath(); ctx.strokeStyle = color; ctx.lineWidth = 2; ctx.shadowColor = color; ctx.shadowBlur = 10; ctx.stroke(); ctx.shadowBlur = 0;
     };
     if (this.hover >= 0 && W.owner[this.hover] >= 0 && !this.hoverSite) outline(this.hover, "#ffb020");
-    if (this.sig.transit && this.transit) {
-      const sel = this.selKind === "stop" ? new Set(this.transit.linesOf(this.sel).map(l => l.ref)) : null;
-      this.transit.draw(ctx, this.transitProj(), { z: this.cam.z, style: "scifi", view: [this.vw, this.vh], labels: this.sig.lbl, focus: sel });
+    for (const { layer, net } of this.nets.values()) {
+      if (!this.on(layer.id)) { net.hits = []; continue; }
+      const focus = this.selKind === "stop" && layer.net.stops.includes(this.sel) ? new Set(net.linesOf(this.sel).map(l => l.ref)) : null;
+      net.draw(ctx, this.transitProj(), { z: this.cam.z, style: "scifi", view: [this.vw, this.vh], labels: this.on("names"), focus });
     }
-    if (this.sig.flow) this.drawFlows(t);
+    for (const l of this.layers.ext) if (l.flows.length && this.on(l.id)) this.drawFlows(t, l.flows);
     this.drawSites(t);
     this.drawBeacons(t);
     this.raf = requestAnimationFrame(tt => this.frame(tt));
@@ -373,11 +372,11 @@ export class SciFi {
     const ctx = this.ctx;
     for (const [a, b, c] of this.stars) { ctx.fillStyle = `rgba(160,230,255,${.08 + c * .25})`; ctx.fillRect(a * this.vw, b * this.vh, c > .9 ? 1.5 : 1, c > .9 ? 1.5 : 1); }
   }
-  drawFlows(t) {
+  drawFlows(t, flows) {
     const ctx = this.ctx, sel = this.selKind === "city" ? this.sel : null;
     const arc = (p0, p1, c, u) => { const v = 1 - u; return [v * v * p0[0] + 2 * v * u * c[0] + u * u * p1[0], v * v * p0[1] + 2 * v * u * c[1] + u * u * p1[1]]; };
     ctx.lineCap = "round";
-    for (const rt of this.routes) {
+    for (const rt of flows) {
       const a = this.cityById.get(rt.from), b = this.cityById.get(rt.to); if (!a || !b) continue;
       const p0 = this.toScreen(...this.beaconBase(a)), p1 = this.toScreen(...this.beaconBase(b));
       const d = Math.hypot(p1[0] - p0[0], p1[1] - p0[1]), c = [(p0[0] + p1[0]) / 2, (p0[1] + p1[1]) / 2 - d * .38];
@@ -397,7 +396,7 @@ export class SciFi {
       }
     }
   }
-  siteSize(s) { const f = Math.max(.65, Math.min(1.6, .55 + this.cam.z * .55)); return (s.big || s.layer === "wonders" ? 36 : s.ref.size?.scifi ?? 30) * f; }
+  siteSize(s) { const f = Math.max(.65, Math.min(1.6, .55 + this.cam.z * .55)); return (s.kind === "wonder" ? 36 : s.ref.size?.scifi ?? 30) * f; }
   drawSites(t) {
     const ctx = this.ctx, z = this.cam.z, placed = [];
     const list = this.visibleSites().filter(s => z >= (s.ref.minZoom?.scifi ?? 0));
@@ -420,7 +419,7 @@ export class SciFi {
   }
   drawBeacons(t) {
     const ctx = this.ctx, cam = this.cam, sel = this.selKind === "city" ? this.sel : null;
-    const placed = [], maxL = Math.round(Math.min(80, 10 + cam.z * 45));
+    const names = this.on("names"), placed = [], maxL = Math.round(Math.min(80, 10 + cam.z * 45));
     ctx.font = "600 11px 'Chakra Petch', sans-serif"; ctx.textBaseline = "alphabetic";
     const order = sel ? [sel, ...this.citiesByPop.filter(c => c !== sel)] : this.citiesByPop;
     for (const c of order) {
@@ -434,7 +433,7 @@ export class SciFi {
       const rr = 4 + Math.sqrt(big) / 70 * cam.z * 4 + pulse * 2;
       ctx.beginPath(); ctx.ellipse(x, y, rr, rr * T, 0, 0, Math.PI * 2); ctx.globalAlpha = .5; ctx.stroke(); ctx.globalAlpha = 1;
       ctx.fillStyle = ctx.strokeStyle; ctx.fillRect(x - 2, y - len - 2, 4, 4);
-      if (!this.sig.lbl && !isSel) continue;
+      if (!names && !isSel) continue;
       if (placed.length >= maxL && !isSel) continue;
       const name = c.name.toUpperCase(), pop = N0(c.population);
       const w = Math.max(ctx.measureText(name).width, pop.length * 6.2) + 10, bx = x + 5, by = y - len - 22, box = [bx - 6, by - 6, bx + w + 6, by + 30];
@@ -507,20 +506,17 @@ export class SciFi {
     el.querySelector(`[aria-pressed="true"]`)?.scrollIntoView({ block: "center" });
   }
   buildToggles() {
-    const avail = { transit: this.transit, flow: this.routes.length, lbl: 1, wonders: this.d.wonders, transport: this.d.infrastructure, ...Object.fromEntries(this.ext.map(l => [l.id, 1])) };
     const box = this.q(".toggles");
-    box.innerHTML = this.signals.filter(s => avail[s.id]).map(s => `<label><input type="checkbox" data-t="${esc(s.id)}" ${this.sig[s.id] ? "checked" : ""}><span>${esc(s.label)}<small>${esc(s.hint)}</small></span></label>`).join("");
-    box.addEventListener("change", e => {
-      const id = e.target.dataset.t; if (!id) return;
-      this.sig[id] = e.target.checked;
-      if (id === "transport") this.off.dirty = true;
-    });
+    box.innerHTML = this.layers.list("scifi").map(l => `<label><input type="checkbox" data-t="${esc(l.id)}"><span>${esc(l.label.scifi)}<small>${esc(l.hint ?? "")}</small></span></label>`).join("");
+    box.addEventListener("change", e => { const id = e.target.dataset.t; if (id) this.layers.set(id, e.target.checked); });
+    this.syncToggles();
   }
-  async setMode(m, animate = true) {
-    if (m === this.mode) return;
-    const l = m === "topo" ? null : this.byLens.get(m);
-    if (m !== "topo" && !l) return;
-    if (l && !(await ensureValues(l))) return;
+  setMode(m) { this.store.set({ lens: m === "topo" ? null : m }); }
+  // Linse aus dem Store anzeigen. Unbekannte oder nicht ladbare Linsen nimmt lenses.js im Store zurück.
+  async applyLens(id, animate = true) {
+    const m = id || "topo", l = id ? this.byLens.get(id) : null;
+    if (m === this.mode || (id && !l) || (l && !(await ensureValues(l)))) return;
+    if ((this.store.get().lens || "topo") !== m) return;   // inzwischen eine andere gewählt
     if (l && !this.quick.some(x => x.id === m)) { this.extra = { id: l.id, code: "LNS", name: l.name, short: l.name.split(" ")[0] }; }
     this.mode = m; this.lens = l;
     this.Hfrom = this.H.slice(); this.Htarget = this.heightsFor(m); this.H = this.Hfrom.slice();
@@ -528,8 +524,7 @@ export class SciFi {
     if (!this.anim) this.H = this.Htarget;
     this.off.dirty = true;
     this.renderModes();
-    this.setLegend(); if (this.selKind === "city") this.showDossier(this.sel, false);
-    this.hooks.store?.set({ lens: this.lens?.id ?? null }, { source: "scifi" });
+    this.setLegend(); if (this.selKind === "city") this.showDossier(this.sel);
   }
   setLegend() {
     const el = this.q(".sf-legend");
@@ -559,17 +554,8 @@ export class SciFi {
     el.hidden = false; el.scrollTop = 0;
     this.sel = obj; this.selKind = kind;
     this.q(".sf-hint").hidden = true;
-    const sel = kind === "city" ? { kind: "city", id: obj.id }
-      : kind === "sector" ? { kind: "kreis", id: this.kreise.indexOf(obj) }
-      : kind === "region" ? { kind: "region", id: null }
-      : kind === "site" && obj.kind === "wonder" ? { kind: "wonder", id: obj.ref.id }
-      : null;   // Haltestellen und sonstige Signaturen haben (noch) keine Adresse
-    this.hooks.store?.set({ sel }, { source: "scifi" });
   }
-  closeDossier(notify = false) {
-    const el = this.q(".sf-dossier"); el.hidden = true; el.innerHTML = ""; this.sel = null; this.selKind = null;
-    if (notify) this.hooks.store?.set({ sel: null }, { source: "scifi" });
-  }
+  closeDossier() { const el = this.q(".sf-dossier"); el.hidden = true; el.innerHTML = ""; this.sel = null; this.selKind = null; }
   sectorName(k) { return this.kreise[k]?.name || this.W.kreise?.[k]?.name || ""; }
   showDossier(c) {
     if (!c) return;
@@ -585,9 +571,9 @@ export class SciFi {
     const win = this.byLens.get("winner"), wv = win?.values?.[i];
     const votes = PARTIES.map(([id, name, col]) => [name, this.byLens.get(id)?.values?.[i], col]).filter(x => x[1] != null).sort((a, b) => b[1] - a[1]);
     const vmax = Math.max(...votes.map(v => v[1]), .01);
-    const sites = this.sites.filter(s => s.city === c.id && (s.layer === "wonders" || s.layer === "transport" || s.ref.listed));
+    const sites = this.sites.filter(s => s.city === c.id && (s.kind === "wonder" || s.ref.listed));
     // Beiträge der Erweiterungen (site/js/features/)
-    const badges = this.hooks.registry?.badges("city", c) ?? [], ext = this.hooks.registry?.sections("city", c, { look: "scifi" }) ?? [];
+    const badges = this.registry.badges("city", c), ext = this.registry.sections("city", c, { look: "scifi" });
     const extSrc = (this.d.sources ?? []).filter(s => badges.some(b => b.source === s.id) || ext.some(x => x.sources?.includes(s.id)));
     this.openDossier(`<div class="class">${c.capital ? "NEXUS · HAUPTKOLONIE" : c.population > 40000 ? "KOLONIE KLASSE I" : c.population > 12000 ? "KOLONIE KLASSE II" : "AUSSENPOSTEN"}</div>
       <h1>${esc(c.name)}</h1><div class="sub"><button type="button" class="lnk" data-sector="${c.kreis}">SEKTOR ${esc(kreis.toUpperCase())}</button> · AGS ${c.id}</div>
@@ -610,31 +596,29 @@ export class SciFi {
       <div class="cmd" style="border:0"><span>${ts.years.at(-1)}</span><span style="color:#ffb020">${N1(vals.at(-1) / 1e6)} Mio. €</span></div>` : ""}
       ${sites.length ? `<h3>Signaturen in der Kolonie</h3><div class="sites">${sites.slice(0, 12).map(s => `<button type="button" data-site="${this.sites.indexOf(s)}"><i style="border-color:${s.color}"></i>${esc(s.name)}<small>${esc(s.sub || "")}</small></button>`).join("")}</div>` : ""}
       ${ext.map(x => `<h3>${esc(x.title)}</h3>${x.note ? `<p class="ext">${esc(x.note)}</p>` : ""}${x.items.map(i => i.share != null
-        ? `<div class="cmd"><span>${esc(i.label)}</span><span>${formatValue({ format: "pct" }, i.share)}</span></div>` : `<p class="ext">${esc(i.text ?? i.tag)}</p>`).join("")}`).join("")}
+        ? `<div class="cmd"><span>${esc(i.label)}</span><span>${i.value != null ? esc(i.value) : formatValue({ format: "pct" }, i.share)}</span></div>` : `<p class="ext">${esc(i.text ?? i.tag)}</p>`).join("")}`).join("")}
       ${extSrc.length ? `<p class="ext src">Quellen: ${extSrc.map(credit).join(" · ")}</p>` : ""}`, "city", c);
   }
   showSite(s) {
     const r = s.ref, c = this.cityById.get(s.city), rows = [];
     if (s.kind === "wonder") {
       if (r.desc) rows.push(["Beschreibung", r.desc]);
-      for (const b of this.hooks.registry?.badges("wonder", r) ?? []) rows.push([b.name, b.title ? `${b.label} (${b.title})` : b.label]);
+      for (const b of this.registry.badges("wonder", r)) rows.push([b.name, b.title ? `${b.label} (${b.title})` : b.label]);
       for (const f of wonderFacts(r)) rows.push([f.label, f.year ? `${f.value} (${f.year})` : f.value]);
-    } else if (s.kind === "site") rows.push(...(r.rows ?? []));
-    else if (s.kind === "airport") rows.push(["Klasse", r.hub === "international" ? "Internationaler Flughafen" : r.hub || "Flughafen"]);
-    else if (s.kind === "port") rows.push(["Typ", r.type || "Hafen"]);
+    } else rows.push(...(r.rows ?? []));
     const links = r.links ?? [["Wikipedia", r.wikipedia], ["Website", r.website]].filter(([, url]) => url).map(([label, url]) => ({ label, url }));
     this.openDossier(`<div class="class" style="color:${s.color}">SIGNATUR · ${esc((s.sub || "").toUpperCase())}</div>
       <h1>${esc(s.name)}</h1><div class="sub">${c ? `KOLONIE <button type="button" class="lnk" data-city="${c.id}">${esc(c.name.toUpperCase())}</button>` : ""}</div>
       ${rows.map(([a, b]) => `<div class="cmd"><span>${esc(a)}</span><span>${esc(b)}</span></div>`).join("")}
       <div class="acts">${links.map(l => `<a href="${safeUrl(l.url)}" target="_blank" rel="noopener">${esc(l.label)} ▸</a>`).join("")}</div>`, "site", s);
   }
-  showStop(st) {
-    const c = this.cityById.get(st.city), lines = this.transit.linesOf(st);
-    this.openDossier(`<div class="class">TRANSITKNOTEN · ${st.mode === "s" ? "S-BAHN" : "STADTBAHN"}</div>
+  showStop(st, layer) {
+    const c = this.cityById.get(st.city), lines = this.nets.get(layer.id).net.linesOf(st);
+    this.openDossier(`<div class="class">TRANSITKNOTEN · ${esc(layer.net.modes[st.mode].toUpperCase())}</div>
       <h1>${esc(st.name)}</h1><div class="sub">${c ? `KOLONIE <button type="button" class="lnk" data-city="${c.id}">${esc(c.name.toUpperCase())}</button> · ` : ""}${lines.length} LINIE${lines.length > 1 ? "N" : ""}</div>
       <h3>Linien</h3>
-      ${lines.map(l => `<div class="cmd"><span class="badges"><span class="line-badge" style="background:${l.colour}">${l.ref}</span></span><span>${esc(l.name.replace(/\s*=>\s*/g, " – "))}</span></div>`).join("")}
-      <p class="note">Liniennetz aus OpenStreetMap-Routen des VVS (S-Bahn: DB Regio, Stadtbahn: SSB).</p>`, "stop", st);
+      ${lines.map(l => `<div class="cmd"><span class="badges"><span class="line-badge" style="background:${l.colour}">${esc(l.ref)}</span></span><span>${esc(l.name.replace(/\s*=>\s*/g, " – "))}</span></div>`).join("")}
+      ${layer.net.note ? `<p class="note">${esc(layer.net.note)}</p>` : ""}`, "stop", st);
   }
   showSector(k) {
     const kr = this.kreise[k]; if (!kr) return;
@@ -665,9 +649,8 @@ export class SciFi {
       <h3>Größte Kolonien</h3><div class="sites">${this.citiesByPop.slice(0, 8).map(c => `<button type="button" data-city="${c.id}"><i></i>${esc(c.name)}<small>${N0(c.population)}</small></button>`).join("")}</div>`, "region", R);
   }
   ticker() {
-    const { routes, cities, cityById, R } = this;
-    const name = id => cityById.get(id)?.name || id;
-    const top = routes.slice(0, 8).map(r => `TRANSIT <em>${esc(name(r.from))} → ${esc(name(r.to))}</em> ${N0(r.n)} Pendler/Tag`);
+    const { cities, R } = this;
+    const news = this.registry.ticker().map(n => `${esc(n.label.toUpperCase())} <em>${esc(n.name)}</em> ${esc(n.text)}`);
     const best = k => [...cities].sort((a, b) => (b[k] || 0) - (a[k] || 0))[0];
     const solar = best("solar_w_pc"), tax = best("tax_power_pc"), grow = best("growth");
     const items = [
@@ -675,7 +658,7 @@ export class SciFi {
       solar?.solar_w_pc ? `HÖCHSTE SOLARDICHTE <em>${esc(solar.name)}</em> ${N0(solar.solar_w_pc)} W je Kopf` : null,
       tax?.tax_power_pc ? `CREDIT-SPITZE <em>${esc(tax.name)}</em> ${N0(tax.tax_power_pc)} € Steuerkraft je Kopf` : null,
       grow?.growth ? `WACHSTUMSALARM <em>${esc(grow.name)}</em> +${N1(grow.growth * 100)} % seit 2022` : null,
-      ...top].filter(Boolean);
+      ...news].filter(Boolean);
     this.q(".ticker span").innerHTML = items.join("  ///  ");
   }
 
@@ -689,28 +672,31 @@ export class SciFi {
   runSearch() {
     const box = this.q(".sf-search"), q = box.querySelector("input").value.trim(), ul = box.querySelector("ul");
     if (!q) { this.searchItems = []; ul.innerHTML = ""; return; }
-    const pool = [
-      ...this.cities.map(c => ({ label: c.name, sub: `KOLONIE · ${N0(c.population)}`, go: () => this.focusCity(c), score: c.population })),
-      ...this.kreise.map((k, i) => ({ label: k.name, sub: "SEKTOR", go: () => this.showSector(i), score: 1e7 })),
-      ...(this.transit?.stops || []).map(st => ({ label: st.name, sub: (st.mode === "s" ? "S-BAHN " : "STADTBAHN ") + this.transit.linesOf(st).map(l => l.ref).join(" "), go: () => { this.sig.transit = true; this.syncToggles(); this.flyTo(st.x, PY(st.y, this.H[this.grid.cellAt(st.x, st.y)] || 0), Math.max(this.cam.z, 1.6)); this.showStop(st); }, score: 1 })),
-      ...this.sites.filter(s => ["wonders", "transport"].includes(s.layer) || s.kind === "site" && this.byLayer.get(s.layer).search !== false).map(s => ({ label: s.name, sub: (s.sub || "").toUpperCase(), go: () => { this.sig[s.layer] = true; this.syncToggles(); this.flyTo(...this.siteBase(s), Math.max(this.cam.z, 1.3)); this.showSite(s); }, score: 0 })),
-    ];
-    this.searchItems = search(pool, q, 8);
+    this.searchItems = search(this.pool ??= searchPool({ ...this.d, kreise: this.kreise }, this.layers), q, 8);
     this.searchIdx = 0; this.renderSearch();
   }
   renderSearch() {
     const ul = this.q(".sf-search ul");
-    ul.innerHTML = this.searchItems.length ? this.searchItems.map((it, i) => `<li role="option" aria-selected="${i === this.searchIdx}" data-i="${i}"><span>${esc(it.label)}</span><small>${esc(it.sub)}</small></li>`).join("") : `<li class="none">KEIN TREFFER</li>`;
+    ul.innerHTML = this.searchItems.length ? this.searchItems.map((it, i) => `<li role="option" aria-selected="${i === this.searchIdx}" data-i="${i}"><span>${esc(it.label)}</span><small>${esc(this.hitSub(it))}</small></li>`).join("") : `<li class="none">KEIN TREFFER</li>`;
   }
-  pickSearch(i) { const it = this.searchItems[i]; if (!it) return; this.closeSearch(); it.go(); }
-  syncToggles() { this.root.querySelectorAll(".toggles input").forEach(i => { i.checked = !!this.sig[i.dataset.t]; }); this.off.dirty = true; }
+  pickSearch(i) { const it = this.searchItems[i]; if (!it) return; this.closeSearch(); this.openHit(it); }
+  hitSub(it) { return it.type === "city" ? `KOLONIE · ${N0(it.ref.population)}` : it.type === "kreis" ? "SEKTOR" : it.sub.toUpperCase(); }
+  openHit(it) {
+    if (it.layer) this.layers.show(it.layer);
+    const { x, y } = it.ref, fly = z => this.flyTo(x, PY(y, this.H[this.grid.cellAt(x, y)] || 0), Math.max(this.cam.z, z));
+    if (it.sel?.kind === "city") return this.focusCity(this.cityById.get(it.sel.id));
+    if (it.sel?.kind === "wonder" || it.sel?.kind === "site") return this.focusSite(this.sites.find(s => s.ref === it.ref));
+    if (it.at || it.sel?.kind === "stop") fly(1.6);
+    if (it.sel) this.select(it.sel);
+  }
+  syncToggles() { this.root.querySelectorAll(".toggles input").forEach(i => { i.checked = this.on(i.dataset.t); }); this.off.dirty = true; }
 
   // ── Tooltip ────────────────────────────────────────
   showTip(sx, sy) {
     const tip = this.q(".sf-tip"), W = this.W;
     let html = "";
     if (this.hoverSite) html = `<b>${esc(this.hoverSite.name)}</b><span>${esc(this.hoverSite.sub || "")}</span>`;
-    else if (this.hoverStop) html = `<b>${esc(this.hoverStop.name)}</b><span>${this.hoverStop.mode === "s" ? "S-BAHN" : "STADTBAHN"}</span><div class="badges">${this.transit.badges(this.hoverStop)}</div>`;
+    else if (this.hoverStop) html = `<b>${esc(this.hoverStop.stop.name)}</b><span>${esc(this.hoverStop.layer.net.modes[this.hoverStop.stop.mode].toUpperCase())}</span><div class="badges">${this.nets.get(this.hoverStop.layer.id).net.badges(this.hoverStop.stop)}</div>`;
     else if (this.hover >= 0 && W.owner[this.hover] >= 0) {
       const c = this.cities[W.gem[this.hover]];
       html = `<b>${esc(c?.name || "–")}</b><span>${this.lens ? `${esc(this.lens.name)}: ${formatValue(this.lens, this.val(this.lens, this.hover))}` : `${N0(c?.population ?? 0)} Einwohner · ${N0(W.elev[this.hover])} m`}</span>`;
@@ -735,7 +721,7 @@ export class SciFi {
     root.addEventListener("click", e => {
       const t = e.target;
       const b = t.closest("button, a"); if (!b || !root.contains(b)) return;
-      if (b.matches(".sf-dossier .x")) return this.closeDossier(true);
+      if (b.matches(".sf-dossier .x")) return this.select(null);
       if (b.dataset.tool) {
         const k = b.dataset.tool;
         if (k === "search") return this.openSearch();
@@ -744,12 +730,12 @@ export class SciFi {
         if (k === "help") return h.modals?.help(h.app);
         if (k === "sources") return h.modals?.sources(h.app);
       }
-      if (b.dataset.open === "region") return this.showRegion();
+      if (b.dataset.open === "region") return this.select({ kind: "region", id: null });
       if (b.dataset.y) return h.modals?.yieldReport(h.app, b.dataset.y);
       if (b.dataset.scan) return this.setMode(b.dataset.scan);
-      if (b.dataset.sector != null && b.dataset.sector !== "") return this.showSector(+b.dataset.sector);
+      if (b.dataset.sector != null && b.dataset.sector !== "") return this.select({ kind: "kreis", id: +b.dataset.sector });
       if (b.dataset.city) { const c = this.cityById.get(b.dataset.city); if (c) this.focusCity(c); return; }
-      if (b.dataset.site) { const s = this.sites[+b.dataset.site]; this.flyTo(...this.siteBase(s), Math.max(this.cam.z, 1.3)); return this.showSite(s); }
+      if (b.dataset.site) return this.focusSite(this.sites[+b.dataset.site]);
       if (b.dataset.act === "civ") return h.toCiv?.();
       if (b.dataset.act === "share") return h.share?.();
     });
@@ -791,12 +777,12 @@ export class SciFi {
       pts.delete(e.pointerId);
       if (drag && moved < 6 && e.type === "pointerup") {
         const site = this.nearestSite(e.clientX, e.clientY), stop = !site && this.nearestStop(e.clientX, e.clientY);
-        if (site) this.showSite(site);
-        else if (stop) this.showStop(stop);
+        if (site) this.select(this.selOfSite(site));
+        else if (stop) this.select(this.layers.selOf("stop", stop.stop));
         else {
           const c = this.pick(e.clientX, e.clientY);
           const city = this.nearestCity(e.clientX, e.clientY) || (c >= 0 && this.W.gem[c] >= 0 ? this.cities[this.W.gem[c]] : null);
-          if (city) this.showDossier(city);
+          if (city) this.select({ kind: "city", id: city.id });
         }
       }
       if (!pts.size) drag = null;
@@ -811,7 +797,7 @@ export class SciFi {
       if (e.key === "Escape") {
         if (!this.q(".sf-search").hidden) return this.closeSearch();
         if (!this.q(".sf-catalog").hidden) return this.toggleCatalog(false);
-        return this.closeDossier(true);
+        return this.select(null);
       }
       if (e.target.closest?.("input, textarea")) return;
       if (e.key === "/") { e.preventDefault(); return this.openSearch(); }
@@ -829,7 +815,10 @@ export class SciFi {
     for (const h of this.siteHits || []) { const d = Math.hypot(h.x - sx, h.y - sy); if (d < h.r && d < bd) { bd = d; best = h.s; } }
     return best;
   }
-  nearestStop(sx, sy) { return this.sig.transit && this.transit ? this.transit.hit(sx, sy) : null; }
+  nearestStop(sx, sy) {
+    for (const { layer, net } of this.nets.values()) { const stop = this.on(layer.id) && net.hit(sx, sy); if (stop) return { stop, layer }; }
+    return null;
+  }
   transitProj() {
     const g = this.grid, H = this.H;
     return (x, y) => { const c = g.cellAt(x, y); return this.toScreen(x, PY(y, c >= 0 ? H[c] : 0)); };

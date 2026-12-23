@@ -268,6 +268,43 @@ test.describe("Civ-Look", () => {
     await expect(page.locator('#scifi .toggles input[data-t="resources"]')).not.toBeChecked();
   });
 
+  test("Pendler, Verkehr und Liniennetz: Steckbrief, Berater, Schalter gelten in beiden Looks", async ({ page }) => {
+    await open(page, { hash: "#boeblingen" });
+    await page.locator('#panel [role="tab"][data-t="work"]').click();
+    await expect(page.locator(".panel-body")).toContainText("Größte Pendlerströme hierher");
+    await expect(page.locator(".panel-body")).toContainText("Bahnhöfe");
+    await page.locator("#btn-advisors").evaluate(b => b.click());
+    await expect(page.locator("#modal")).toContainText("unsere wichtigste Handelsroute");
+    await page.keyboard.press("Escape");
+    // Voreinstellung je Look, eigene Wahl gilt in beiden
+    const chip = id => page.locator(`[data-layer="${id}"]`), box = id => page.locator(`#scifi .toggles input[data-t="${id}"]`);
+    await expect(chip("commuters")).toHaveAttribute("aria-pressed", "false");
+    await chip("transit").evaluate(b => b.click());
+    await expect(chip("transit")).toHaveAttribute("aria-pressed", "false");
+    await page.locator('#look-switch [data-look="scifi"]').click();
+    await expect(box("commuters")).toBeChecked();
+    await expect(box("transit")).not.toBeChecked();
+    await expect(box("transport")).not.toBeChecked();
+    await box("transport").evaluate(b => b.click());
+    await expect(box("transport")).toBeChecked();
+  });
+
+  test("Suchtreffer wird nie von Nachbarn verdeckt und wandert in den anderen Look", async ({ page }) => {
+    await open(page);
+    if (isMobile(page)) await page.locator("#topbar .search svg").click();
+    await page.locator("#search-input").fill("TeamViewer");
+    await page.locator("#search-results li").first().click();
+    await expect.poll(() => page.evaluate(() => window.__stuttciv.app.layers.hits.some(h => h.m.it.name === "TeamViewer"))).toBe(true);
+    await page.locator('#look-switch [data-look="scifi"]').click();
+    await expect(page.locator("#scifi .sf-dossier h1")).toContainText("TeamViewer");
+    // Haltestelle: Suche öffnet ihr Dossier, Zurück in Civ bleibt sie ausgewählt
+    await page.locator('#scifi [data-tool="search"]').click();
+    await page.locator("#scifi .sf-search input").fill("Charlottenplatz");
+    await page.locator("#scifi .sf-search li").first().click();
+    await expect(page.locator("#scifi .sf-dossier")).toContainText("STADTBAHN");
+    expect(await page.evaluate(() => window.__stuttciv.store.get().sel.kind)).toBe("stop");
+  });
+
   test("Sci-Fi-Dossier zeigt Kennzahlen eines Wunders lesbar", async ({ page }) => {
     await open(page, { hash: "#wunder-fraunhofer-ipa", look: "scifi" });
     const d = page.locator("#scifi .sf-dossier");

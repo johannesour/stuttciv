@@ -5,8 +5,8 @@
 // Zustand:
 //   look    "civ" | "scifi"
 //   lens    Linsen-ID oder null (Gelände)
-//   sel     null | { kind: "city" | "kreis" | "wonder" | "region", id }
-//   layers  { [ebenenId]: boolean }   (Ebenen der Civ-Ansicht)
+//   sel     null | { kind: "city" | "kreis" | "wonder" | "region" | "site" | "stop", id }
+//   layers  { [ebenenId]: boolean }   nur selbst geschaltete Ebenen, sonst gilt die Voreinstellung (core/layers.js)
 
 export const sameSel = (a, b) => a === b || (!!a && !!b && a.kind === b.kind && a.id === b.id);
 

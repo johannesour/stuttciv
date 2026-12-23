@@ -10,6 +10,14 @@ import gruenderorte from "../../site/js/features/gruenderorte.js";
 import weltmarktfuehrer from "../../site/js/features/weltmarktfuehrer.js";
 import ressourcen from "../../site/js/features/ressourcen.js";
 import forschung from "../../site/js/features/forschung.js";
+import pendler from "../../site/js/features/pendler.js";
+import verkehr from "../../site/js/features/verkehr.js";
+import oepnv from "../../site/js/features/oepnv.js";
+import { FEATURES } from "../../site/js/features/index.js";
+import { createStore } from "../../site/js/core/store.js";
+import { createLayers } from "../../site/js/core/layers.js";
+import { searchPool } from "../../site/js/core/domain/places.js";
+import { search } from "../../site/js/core/domain/search.js";
 import { wonderOfCompany } from "../../site/js/core/domain/dedupe.js";
 import { ART } from "../../site/js/sprites.js";
 
@@ -206,4 +214,62 @@ test("ressourcen: Ebene, Schildchen im Überblick und Sätze der Landwirtin", as
   assert.ok(s.items.some(i => i.tag === "Weinbau · 123 ha"));
   assert.deepEqual(r.sections("city", { id: "0" }), []);
   assert.equal(r.facts("landwirtschaft").length, 3);
+});
+
+test("pendler: Ströme, Abschnitte, Ausspruch, Sätze und Meldungen", async () => {
+  const r = await withReal(pendler), [l] = r.layers(), { routes } = real("commuters");
+  assert.deepEqual([l.id, l.on, l.label, l.flows.length, l.sites], ["commuters", { civ: false, scifi: true }, { civ: "Pendler", scifi: "Transitströme" }, routes.length, []]);
+  assert.ok(l.flows.every((f, i) => i === 0 || l.flows[i - 1].n >= f.n));
+  const secs = r.sections("city", { id: "08111000", name: "Stuttgart" }, { tab: "work", look: "civ" });
+  assert.equal(secs[0].title, "Größte Pendlerströme hierher");
+  assert.deepEqual([secs[0].items.length, secs[0].items[0].share, secs[0].items[0].value], [6, 1, "13.219"]);
+  assert.match(r.sections("city", { id: "0", name: "X" })[0].items[0].text, /^Kein Pendlerstrom von oder nach X/);
+  assert.match(r.quote("verkehr"), /13\.219 Menschen von Esslingen am Neckar nach Stuttgart/);
+  assert.equal(r.facts("verkehr").length, 3);
+  assert.deepEqual(r.ticker()[0], { label: "Transit", name: "Esslingen am Neckar → Stuttgart", text: "13.219 Pendler/Tag" });
+  assert.equal((await withReal(oepnv)).quote("verkehr"), null);
+});
+
+test("verkehr und oepnv: Wege, Bahnhöfe, Flughafen, Liniennetz", async () => {
+  const r = await withReal(verkehr), [l] = r.layers(), inf = real("infrastructure");
+  assert.equal(l.ways.length, inf.roads.length + inf.rail.length);
+  assert.deepEqual([...new Set(l.ways.map(w => w.kind))].sort(), ["branch", "motorway", "primary", "rail", "secondary", "tram"]);
+  assert.deepEqual(l.sites.map(s => [s.name, s.sprite]), [["Flughafen Stuttgart", "airport"], ["Hafen Stuttgart", "port"], ["Hafen Plochingen", "port"]]);
+  assert.ok(l.sites.every(s => ART[s.sprite]));
+  assert.equal(r.sections("city", { id: "08111000" }, { tab: "work" })[0].title, "Bahnhöfe");
+  assert.deepEqual(r.facts("verkehr").map(f => f.text), [`${inf.stations.length} Bahnhöfe und Haltepunkte auf der Karte.`]);
+  const [t] = (await withReal(oepnv)).layers();
+  assert.equal(t.hint, "VVS-Liniennetz, 25 Linien");
+  assert.ok(t.net.stops.every(s => t.net.modes[s.mode]));
+});
+
+test("layers: Voreinstellung je Look, eigene Wahl gilt in beiden", async () => {
+  const store = createStore({ look: "civ", layers: {} });
+  const reg = await installPlugins([plugin("a", api => {
+    api.layer({ id: "a", label: "A", on: { civ: true, scifi: false }, sites: [{ name: "S" }], ways: [{ kind: "tram" }, { kind: "rail" }], coveredBy: { tram: "b" } });
+    api.layer({ id: "b", label: "B", on: true, net: { stops: [{ name: "H" }] } });
+  })], {});
+  const L = createLayers(store, reg, { wonders: {} });
+  assert.deepEqual([L.isOn("a", "civ"), L.isOn("a", "scifi"), L.isOn("gibtsnicht")], [true, false, false]);
+  L.show("a"); assert.deepEqual(store.get().layers, {}, "schon sichtbar, keine eigene Wahl");
+  assert.deepEqual(L.ways(L.get("a"), "civ").map(w => w.kind), ["rail"]);
+  L.toggle("b"); assert.deepEqual([L.isOn("b", "civ"), L.isOn("b", "scifi")], [false, false]);
+  assert.equal(L.ways(L.get("a"), "civ").length, 2);
+  L.set("a", true); assert.equal(L.isOn("a", "scifi"), true);
+  assert.deepEqual([L.list("civ").map(l => l.id), L.list("scifi").map(l => l.id)], [["wonders", "a", "b"], ["wonders", "names", "a", "b"]]);
+  const site = L.get("a").sites[0];
+  assert.deepEqual(L.selOf("site", site), { kind: "site", id: "a:0" });
+  assert.equal(L.find({ kind: "site", id: "a:0" }).obj, site);
+  assert.deepEqual([L.find({ kind: "stop", id: "a:0" }), L.find(null)], [null, null]);
+});
+
+test("Suche: eine Liste für beide Looks, keine doppelten Bahnhöfe, jeder Treffer hat ein Ziel", async () => {
+  const reg = await installPlugins(FEATURES, { load: async n => real(n) }), [cities, kreise, region, wonders] = ["cities", "kreise", "region", "wonders"].map(real);
+  assert.equal(reg.installed.length, FEATURES.length);
+  const L = createLayers(createStore({ look: "civ", layers: {} }), reg, { wonders });
+  const pool = searchPool({ cities, kreise, region, wonders }, L), hits = q => search(pool, q, 9);
+  assert.ok(pool.every(p => p.label && (p.sel || p.at) && (!p.layer || L.get(p.layer))));
+  assert.deepEqual(hits("Filderstadt").filter(h => h.label === "Filderstadt").map(h => h.type), ["city", "stop"]);
+  assert.equal(hits("Esslingen am Neckar")[0].type, "city");
+  assert.equal(hits("Hafen Plochingen")[0].type, "site");
 });

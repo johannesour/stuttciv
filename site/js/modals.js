@@ -1,6 +1,6 @@
 // Dialoge: Quellen, Hilfe, Berater, Ertragsbericht, Toast
 import { fmt, fmtInt, fmtShort, fmtPct, esc, slug, safeUrl, credit } from "./format.js";
-import { KREIS_COLORS } from "./terrain.js";
+import { KREIS_COLORS } from "./core/domain/kreis.js";
 import { icon } from "./icons.js";
 
 const root = () => document.getElementById("modal");
@@ -103,7 +103,7 @@ export const modals = {
 
   advisors(app) {
     const adv = advise(app);
-    open(head("Berater", "Der Rat der Region", "Fünf Stimmen, jede stützt sich auf die Daten dieser Karte") + `<div class="panel-body"><div class="advisor-grid">${adv.map(a => `
+    open(head("Berater", "Der Rat der Region", "Sechs Stimmen, jede stützt sich auf die Daten dieser Karte") + `<div class="panel-body"><div class="advisor-grid">${adv.map(a => `
       <article class="advisor" style="--c:${a.c}"><header><div class="portrait">${a.ic}</div><div><h4>${esc(a.n)}</h4><div class="role">${esc(a.role)}</div></div></header>
       <blockquote>${esc(a.quote)}</blockquote><ul>${a.facts.map(f => `<li>${f}</li>`).join("")}</ul></article>`).join("")}</div></div>`,
       m => m.querySelectorAll("[data-city]").forEach(b => b.onclick = () => { modals.close(); app.openCity(app.byId.get(b.dataset.city)); }));
@@ -115,9 +115,6 @@ const cityBtn = c => `<button class="linkish" data-city="${c.id}">${esc(c.name)}
 function advise(app) {
   const r = app.region, cs = app.cities, kr = app.kreise;
   const byJobs = [...cs].sort((a, b) => b.emp_work - a.emp_work);
-  const byBal = [...cs].filter(c => c.day_pop).sort((a, b) => b.day_pop / b.population - a.day_pop / a.population);
-  const routes = app.commuters?.routes ?? [];
-  const top = routes[0];
   const sect = r.workers_by_sector, ind = sect.C / r.workers;
   const sci = (app.wonders?.wonders ?? []).filter(w => w.kind === "science" && w.metrics?.students).sort((a, b) => b.metrics.students.value - a.metrics.students.value);
   const comp = (app.wonders?.wonders ?? []).filter(w => w.kind === "company" && w.metrics?.employees).sort((a, b) => b.metrics.employees.value - a.metrics.employees.value);
@@ -125,7 +122,6 @@ function advise(app) {
   const richest = [...kr].sort((a, b) => b.income_per_capita - a.income_per_capita)[0];
   // Sätze der Erweiterungen, {city} wird zum Link auf die Gemeinde
   const extFacts = who => app.registry.facts(who).map(f => f.city ? f.text.split("{city}").map(esc).join(cityBtn(app.byId.get(f.city))) : esc(f.text));
-  const stations = app.infrastructure?.stations?.length ?? 0;
   return [
     { n: "Kämmerin", role: "Wirtschaft und Finanzen", ic: icon("gold"), c: "var(--y-gold)",
       quote: `Unsere Schatzkammer ist die Werkbank: ${fmtPct(ind, 0)} aller Erwerbstätigen arbeiten im Verarbeitenden Gewerbe.`,
@@ -134,11 +130,7 @@ function advise(app) {
         comp.length ? `Größter Konzern mit Sitz hier: ${esc(comp[0].name)}, ${fmtShort(comp[0].metrics.employees.value)} Beschäftigte weltweit.` : "",
         `Höchstes verfügbares Einkommen: ${esc(richest.name)} mit ${fmtInt(richest.income_per_capita)} € je Einwohner.`].filter(Boolean) },
     { n: "Verkehrsminister", role: "Straßen, Schienen, Pendler", ic: icon("train"), c: "#5aa9e6",
-      quote: top ? `Jeden Morgen fahren ${fmtInt(top.n)} Menschen von ${app.byId.get(top.from).name} nach ${app.byId.get(top.to).name}. Das ist unsere wichtigste Handelsroute.` : "Die Region lebt vom Pendeln.",
-      facts: [`${routes.length} Pendlerströme zwischen Gemeinden übersteigen 1.000 Erwerbstätige.`,
-        `Stärkster Magnet: ${cityBtn(byBal[0])}, tagsüber ${fmtPct(byBal[0].day_pop / byBal[0].population - 1, 0)} mehr Menschen als nachts.`,
-        `Größte Schlafstadt: ${cityBtn(byBal.at(-1))} mit ${fmtPct(1 - byBal.at(-1).day_pop / byBal.at(-1).population, 0)} weniger Menschen am Tag.`,
-        `${stations} Bahnhöfe und Haltepunkte auf der Karte.`] },
+      quote: app.registry.quote("verkehr") ?? "Die Region lebt vom Pendeln.", facts: extFacts("verkehr") },
     { n: "Landwirtin", role: "Felder, Wald, Wein", ic: icon("food"), c: "var(--y-food)",
       quote: `Nur ${fmtInt(sect.A)} Menschen arbeiten noch in der Landwirtschaft, aber unser Wein und unsere Streuobstwiesen prägen das Land.`,
       facts: extFacts("landwirtschaft") },

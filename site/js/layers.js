@@ -1,99 +1,79 @@
-// Karten-Ebenen: Verkehr, Wunder, Pendler, Landschaften und die Ebenen der Erweiterungen
+// Karten-Ebenen der Civ-Ansicht: zeichnet Wunder und alles, was die Erweiterungen an Orten, Strömen, Wegen und Netzen anmelden
 import { icon } from "./icons.js";
-import { fmtShort, esc } from "./format.js";
-import { KREIS_COLORS } from "./terrain.js";
+import { fmtShort, esc, safeColor } from "./format.js";
 import { sprite, drawSprite, motifOf } from "./sprites.js";
 import { Transit } from "./transit.js";
 
-const LAYERS = [
-  { id: "wonders", label: "Wunder", ic: "star", on: true },
-  { id: "transit", label: "S- & U-Bahn", ic: "train", on: true },
-  { id: "transport", label: "Verkehr", ic: "car", on: true },
-  { id: "commuters", label: "Pendler", ic: "route", on: false },
-];
-
 const KIND_COLOR = { landmark: "#e8b923", museum: "#b07ce8", leisure: "#8cc152", natural: "#a7c4a0", science: "#5aa9e6", company: "#e08a3c" };
+
+const BIG = new Set(["Fernsehturm", "Residenzschloss", "Wilhelma", "Mercedes-Benz Museum", "Porsche Museum", "Uni Stuttgart", "Bosch", "Mercedes-Benz", "Porsche", "Weissenhofsiedlung", "Burg Teck", "Hohenstaufen", "Uni Hohenheim", "Flughafen"]);
+const ROADS = [["secondary", "#f4ecd6", 1.1, .7], ["primary", "#f2d14b", 1.8, .3], ["motorway", "#e8833a", 2.6, 0]];   // Art, Farbe, Breite, ab Zoom
 
 export class Layers {
   constructor(app) {
     this.app = app;
-    this.ext = app.registry?.layers() ?? [];   // Ebenen aus site/js/features/
-    this.all = [...LAYERS, ...this.ext.map(l => ({ id: l.id, label: l.label, ic: l.icon, on: l.on.civ }))];
-    if (!app.store.get().layers) app.store.set({ layers: Object.fromEntries(this.all.map(l => [l.id, l.on])) });
+    this.model = app.layerModel;   // welche Ebenen es gibt und welche sichtbar sind (core/layers.js)
     this.hits = [];
-    this.transit = app.transit ? new Transit(app.transit) : null;
-    this.prepare();
+    this.art = new Map(this.model.ext.map(l => [l.id, this.prepare(l)]));
     this.renderToggles();
   }
 
-  get state() { return this.app.store.get().layers; }
-  set(id, on) { this.app.store.set({ layers: { ...this.state, [id]: on } }); }
-
-  available(id) {
-    const a = this.app;
-    return { wonders: a.wonders, transport: a.infrastructure, transit: a.transit, commuters: a.commuters }[id] ?? this.ext.some(l => l.id === id);
-  }
+  on(id) { return this.model.isOn(id, "civ"); }
 
   renderToggles() {
     const el = document.getElementById("layer-toggles");
-    el.innerHTML = this.all.filter(l => this.available(l.id)).map(l => `<button class="chip" data-layer="${esc(l.id)}" aria-pressed="${this.state[l.id]}" title="${esc(l.label)}">${icon(l.ic)}<span class="lbl">${esc(l.label)}</span></button>`).join("");
-    el.addEventListener("click", e => {
-      const b = e.target.closest("[data-layer]"); if (!b) return;
-      this.set(b.dataset.layer, !this.state[b.dataset.layer]);
-    });
+    el.innerHTML = this.model.list("civ").map(l => `<button class="chip" data-layer="${esc(l.id)}" aria-pressed="${this.on(l.id)}" title="${esc(l.label.civ)}">${icon(l.icon)}<span class="lbl">${esc(l.label.civ)}</span></button>`).join("");
+    el.addEventListener("click", e => { const b = e.target.closest("[data-layer]"); if (b) this.model.toggle(b.dataset.layer); });
     this.app.store.subscribe((st, { changed }) => {
       if (!changed.has("layers")) return;
-      el.querySelectorAll("[data-layer]").forEach(b => b.setAttribute("aria-pressed", !!st.layers[b.dataset.layer]));
+      el.querySelectorAll("[data-layer]").forEach(b => b.setAttribute("aria-pressed", this.on(b.dataset.layer)));
       this.app.request();
     });
   }
 
-  prepare() {
-    const inf = this.app.infrastructure;
-    const path = pts => { const p = new Path2D(); p.moveTo(pts[0], pts[1]); for (let k = 2; k < pts.length; k += 2) p.lineTo(pts[k], pts[k + 1]); return p; };
-    if (inf) {
-      this.roads = [3, 2, 1].map(c => { const p = new Path2D(); inf.roads.filter(r => r.c === c).forEach(r => p.addPath(path(r.p))); return p; });
-      this.rail = { main: new Path2D(), branch: new Path2D(), stadtbahn: new Path2D() };
-      inf.rail.forEach(r => this.rail[r.k]?.addPath(path(r.p)));
+  // Pfade einmal bauen, gezeichnet wird in jedem Bild
+  prepare(l) {
+    const ways = {}, byId = this.app.byId;
+    for (const w of l.ways) {
+      const p = ways[w.kind] ??= new Path2D();
+      p.moveTo(w.p[0], w.p[1]); for (let k = 2; k < w.p.length; k += 2) p.lineTo(w.p[k], w.p[k + 1]);
     }
-    const byId = this.app.byId;
-    this.routes = (this.app.commuters?.routes ?? []).map(r => {
-      const a = byId.get(r.from), b = byId.get(r.to);
-      const mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2, dx = b.x - a.x, dy = b.y - a.y, len = Math.hypot(dx, dy);
-      const cx = mx - dy * 0.18, cy = my + dx * 0.18;
-      const p = new Path2D(); p.moveTo(a.x, a.y); p.quadraticCurveTo(cx, cy, b.x, b.y);
-      return { ...r, a, b, p, len };
+    const flows = l.flows.map(r => {
+      const a = byId.get(r.from), b = byId.get(r.to), dx = b.x - a.x, dy = b.y - a.y;
+      const p = new Path2D(); p.moveTo(a.x, a.y); p.quadraticCurveTo((a.x + b.x) / 2 - dy * 0.18, (a.y + b.y) / 2 + dx * 0.18, b.x, b.y);
+      return { ...r, p, color: safeColor(r.color) };
     });
+    return { ways, flows, net: l.net && new Transit(l.net) };
   }
 
   // ── Zeichnen ───────────────────────────────────────
   draw(ctx, info) {
     const z = info.z, app = this.app;
+    const on = this.model.ext.filter(l => this.on(l.id));
     this.hits = [];
     if (!app.cityview?.active) this.drawLabels(ctx, info);
-    if (this.state.transport && app.infrastructure) this.drawTransport(ctx, info);
-    if (this.state.commuters && this.routes.length) this.drawCommuters(ctx, info);
-    else app.animating = app.cityview?.active ?? false;
-    if (this.state.transit && this.transit) {
+    for (const l of on) if (l.ways.length) this.drawWays(ctx, info, l);
+    for (const l of on) if (l.flows.length) this.drawFlows(ctx, info, this.art.get(l.id).flows);
+    app.animating = !!app.cityview?.active || on.some(l => l.flows.length);
+    for (const l of this.model.ext) {
+      const net = this.art.get(l.id).net;
+      if (!net) continue;
+      if (!on.includes(l)) { net.hits = []; continue; }
       const cam = app.cam, dpr = app.map.dpr;
       ctx.save(); ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      this.transit.draw(ctx, (x, y) => cam.toScreen(x, y), { z, style: "civ", view: [cam.vw, cam.vh], labels: !app.cityview?.active });
+      net.draw(ctx, (x, y) => cam.toScreen(x, y), { z, style: "civ", view: [cam.vw, cam.vh], labels: !app.cityview?.active });
       ctx.restore();
-    } else if (this.transit) this.transit.hits = [];
+    }
     if (app.cityview?.active) return;
     // Illustrationen in Bildschirmkoordinaten
     const items = [];
-    if (this.state.wonders && app.wonders) for (const w of app.wonders.wonders) {
-      const big = ["Fernsehturm", "Residenzschloss", "Wilhelma", "Mercedes-Benz Museum", "Porsche Museum", "Uni Stuttgart", "Bosch", "Mercedes-Benz", "Porsche", "Weissenhofsiedlung", "Burg Teck", "Hohenstaufen", "Uni Hohenheim", "Flughafen"].includes(w.short);
+    if (this.on("wonders")) for (const w of app.wonders.wonders) {
+      const big = BIG.has(w.short);
       if (z < (big ? 0.2 : 0.55)) continue;
       items.push({ kind: "wonder", it: w, color: KIND_COLOR[w.kind], r: big ? 12 : 10, label: z > (big ? 0.7 : 1.1) ? w.short : null });
     }
-    if (this.state.transport && app.infrastructure && z >= 0.2) {
-      for (const a of app.infrastructure.airports) items.push({ kind: "airport", it: a, color: "#efe6cf", r: 12, label: z > .5 ? "Flughafen" : null });
-      for (const p of app.infrastructure.ports) if (z > .45) items.push({ kind: "port", it: p, color: "#5aa9e6", r: 9, label: z > 1 ? p.name : null });
-    }
-    for (const l of this.ext) if (this.state[l.id]) for (const s of l.sites) {
-      if (z > (s.minZoom?.civ ?? l.minZoom ?? .3)) items.push({ kind: "site", it: s, color: s.color.civ, r: s.size?.civ ?? 8, label: z > (l.labelZoom ?? 1.2) ? s.label ?? s.short ?? s.name : null });
+    for (const l of on) for (const s of l.sites) {
+      if (z > (s.minZoom?.civ ?? l.minZoom ?? .3)) items.push({ kind: "site", it: s, color: s.color.civ, r: s.size?.civ ?? 8, label: z > (s.labelZoom ?? l.labelZoom ?? 1.2) ? s.label ?? s.short ?? s.name : null });
     }
     this.drawSprites(ctx, items, info);
   }
@@ -117,29 +97,28 @@ export class Layers {
     ctx.restore();
   }
 
-  drawTransport(ctx, info) {
-    const z = info.z;
+  drawWays(ctx, info, l) {
+    const z = info.z, P = this.art.get(l.id).ways, shown = new Set(this.model.ways(l, "civ").map(w => w.kind));
     ctx.save(); ctx.lineCap = "round"; ctx.lineJoin = "round";
     // Schiene: dunkle Linie mit hellen Querstrichen (klassische Kartensignatur)
     const rw = (z < 0.5 ? 0.9 : 1.3) / z;   // Bildschirm-Pixel → Welt
-    if (z > 0.45 && !(this.state.transit && this.transit)) { ctx.strokeStyle = "rgba(150,100,190,.85)"; ctx.lineWidth = rw * 0.9; ctx.stroke(this.rail.stadtbahn); }
-    for (const k of z < 0.35 ? ["main"] : ["branch", "main"]) {
-      ctx.strokeStyle = "#2a2622"; ctx.lineWidth = rw * (k === "main" ? 1.6 : 1.1); ctx.stroke(this.rail[k]);
-      if (z > 0.5) { ctx.strokeStyle = "#efe6cf"; ctx.lineWidth = rw * (k === "main" ? 0.8 : 0.5); ctx.setLineDash([4 / z, 4 / z]); ctx.stroke(this.rail[k]); ctx.setLineDash([]); }
+    if (z > 0.45 && shown.has("tram")) { ctx.strokeStyle = "rgba(150,100,190,.85)"; ctx.lineWidth = rw * 0.9; ctx.stroke(P.tram); }
+    for (const k of z < 0.35 ? ["rail"] : ["branch", "rail"]) {
+      if (!shown.has(k)) continue;
+      ctx.strokeStyle = "#2a2622"; ctx.lineWidth = rw * (k === "rail" ? 1.6 : 1.1); ctx.stroke(P[k]);
+      if (z > 0.5) { ctx.strokeStyle = "#efe6cf"; ctx.lineWidth = rw * (k === "rail" ? 0.8 : 0.5); ctx.setLineDash([4 / z, 4 / z]); ctx.stroke(P[k]); ctx.setLineDash([]); }
     }
-    // Straßen
     const k = Math.min(1.6, Math.max(0.55, z * 1.3));   // Linien wachsen mit dem Zoom etwas mit
-    const spec = [[0, "#e8833a", 2.6], [1, "#f2d14b", 1.8], [2, "#f4ecd6", 1.1]];
-    for (const [i, col, w] of spec.slice().reverse()) {
-      if ((i === 2 && z < 0.7) || (i === 1 && z < 0.3)) continue;
-      ctx.strokeStyle = "rgba(30,24,16,.7)"; ctx.lineWidth = (w * k + 1.2) / z; ctx.stroke(this.roads[i]);
-      ctx.strokeStyle = col; ctx.lineWidth = w * k / z; ctx.stroke(this.roads[i]);
+    for (const [kind, col, w, from] of ROADS) {
+      if (z < from || !shown.has(kind)) continue;
+      ctx.strokeStyle = "rgba(30,24,16,.7)"; ctx.lineWidth = (w * k + 1.2) / z; ctx.stroke(P[kind]);
+      ctx.strokeStyle = col; ctx.lineWidth = w * k / z; ctx.stroke(P[kind]);
     }
     // Autobahn-Schilder
-    if (z > 0.35) this.roadShields(ctx, info);
+    if (z > 0.35) this.roadShields(ctx, info, l.ways);
     // Bahnhöfe
     if (z > 0.9) {
-      for (const s of this.app.infrastructure.stations) {
+      for (const s of l.stations) {
         const r = (s.kind === "fern" ? 5 : s.kind === "s" ? 3.2 : 2.4) / z;
         ctx.fillStyle = "#efe6cf"; ctx.strokeStyle = "#2a2622"; ctx.lineWidth = 1.2 / z;
         ctx.beginPath(); ctx.arc(s.x, s.y, r, 0, 7); ctx.fill(); ctx.stroke();
@@ -153,10 +132,10 @@ export class Layers {
     ctx.restore();
   }
 
-  roadShields(ctx, info) {
+  roadShields(ctx, info, ways) {
     const z = info.z, seen = new Set(), [x0, y0, x1, y1] = info.view;
-    for (const r of this.app.infrastructure.roads) {
-      if (r.c < 3 || !r.ref || seen.has(r.ref)) continue;
+    for (const r of ways) {
+      if (r.kind !== "motorway" || !r.ref || seen.has(r.ref)) continue;
       const k = Math.floor(r.p.length / 4) * 2, x = r.p[k], y = r.p[k + 1];
       if (x < x0 || x > x1 || y < y0 || y > y1) continue;
       seen.add(r.ref);
@@ -170,16 +149,16 @@ export class Layers {
     }
   }
 
-  drawCommuters(ctx, info) {
+  drawFlows(ctx, info, flows) {
     const z = info.z, t = info.now / 1000, sel = this.app.sel?.id;
     ctx.save(); ctx.lineCap = "round";
-    const max = this.routes[0]?.n ?? 1;
-    for (const r of this.routes) {
+    const max = flows[0].n;
+    for (const r of flows) {
       const dim = sel && r.from !== sel && r.to !== sel;
       const w = (1 + 7 * Math.sqrt(r.n / max)) / Math.sqrt(z);
       ctx.globalAlpha = dim ? 0.15 : 0.9;
       ctx.strokeStyle = "rgba(16,20,22,.8)"; ctx.lineWidth = w + 2 / z; ctx.stroke(r.p);
-      ctx.strokeStyle = KREIS_COLORS[r.b.kreis]; ctx.lineWidth = w; ctx.stroke(r.p);
+      ctx.strokeStyle = r.color; ctx.lineWidth = w; ctx.stroke(r.p);
       // fließende Punkte Richtung Arbeitsort
       ctx.strokeStyle = "rgba(255,248,220,.9)"; ctx.lineWidth = w * 0.45;
       const dash = 3 / z, gap = 14 / z;
@@ -187,17 +166,20 @@ export class Layers {
       ctx.stroke(r.p); ctx.setLineDash([]);
     }
     ctx.restore();
-    this.app.animating = true;
   }
 
-  // Gebäude-Illustrationen statt Medaillons: Größe wächst mit dem Zoom, Fußpunkt auf dem Ort
+  focus() { const { sel } = this.app.store.get(); return sel?.kind === "wonder" ? this.app.sel : this.model.find(sel)?.obj; }
+
+  // Gebäude-Illustrationen: Größe wächst mit dem Zoom, Fußpunkt auf dem Ort
   drawSprites(ctx, items, info) {
     const cam = this.app.cam, dpr = this.app.map.dpr, z = info.z;
     const f = Math.max(.62, Math.min(1.55, .5 + z * .55));
     ctx.save();
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     const placed = [];
-    items.sort((a, b) => b.r - a.r);
+    // Der ausgewählte Ort zuerst: ihn darf kein Nachbar verdrängen, und er bekommt immer seinen Namen
+    const focus = this.focus();
+    items.sort((a, b) => (b.it === focus) - (a.it === focus) || b.r - a.r);
     for (const m of items) {
       const [sx, sy] = cam.toScreen(m.it.x, m.it.y);
       const size = m.r * 3.3 * f, cy = sy - size * .32;
@@ -207,6 +189,7 @@ export class Layers {
       const foot = sy + size * .12;
       ctx.fillStyle = "rgba(0,0,0,.32)"; ctx.beginPath(); ctx.ellipse(sx + 2, foot, size * .42, size * .1, 0, 0, 7); ctx.fill();
       drawSprite(ctx, sprite(motifOf(m.kind, m.it), "civ", size, m.color, m.it), sx, foot);
+      if (m.it === focus) m.label ??= m.it.label ?? m.it.short ?? m.it.name;
       if (m.label) {
         ctx.font = `600 11.5px "Alegreya Sans", sans-serif`; ctx.textBaseline = "middle"; ctx.textAlign = "center";
         const w = ctx.measureText(m.label).width;
@@ -221,8 +204,7 @@ export class Layers {
 
   hit(sx, sy) {
     for (let i = this.hits.length - 1; i >= 0; i--) { const h = this.hits[i]; if (Math.hypot(h.sx - sx, h.sy - sy) <= h.r) return h.m; }
-    const st = this.state.transit && this.transit?.hit(sx, sy);
-    if (st) return { kind: "stop", it: st };
+    for (const l of this.model.ext) { const st = this.on(l.id) && this.art.get(l.id).net?.hit(sx, sy); if (st) return { kind: "stop", it: st, layer: l }; }
     return null;
   }
 
@@ -240,9 +222,7 @@ export class Layers {
         row("Besucher", met.visitors && `${fmtShort(met.visitors.value)} (${met.visitors.year})`) +
         row("Seit", met.inception);
     }
-    if (m.kind === "airport") return `<b>${esc(it.name)}</b><div class="row"><span>Verkehrsflughafen (STR)</span><span>${esc(city)}</span></div>`;
-    if (m.kind === "port") return `<b>${esc(it.name)}</b><div class="row"><span>${esc(it.type)}</span><span>${esc(city)}</span></div>`;
-    if (m.kind === "stop") return `<b>${esc(it.name)}</b><div class="row"><span>${it.mode === "s" ? "S-Bahn" : "Stadtbahn"}${city ? " · " + esc(city) : ""}</span></div><div class="badges">${this.transit.badges(it)}</div>`;
+    if (m.kind === "stop") return `<b>${esc(it.name)}</b><div class="row"><span>${esc(m.layer.net.modes[it.mode])}${city ? " · " + esc(city) : ""}</span></div><div class="badges">${this.art.get(m.layer.id).net.badges(it)}</div>`;
     if (m.kind === "site") return `<b>${esc(it.name)}</b><div class="row"><span>${esc(it.sub)}</span><span>${esc(it.value ?? city)}</span></div>` +
       (it.tip ?? []).map(([a, b]) => `<div class="row"><span>${esc(a)}</span>${b == null ? "" : `<span>${esc(b)}</span>`}</div>`).join("");
     return "";
@@ -250,22 +230,8 @@ export class Layers {
 
   open(m) {
     const c = m.it.city ? this.app.byId.get(m.it.city) : null;
-    if (m.kind === "stop") { this.app.cam.flyTo(m.it.x, m.it.y, Math.max(this.app.cam.z, 2)); this.app.request(); return; }
+    if (m.kind === "stop") return this.app.select(this.model.selOf("stop", m.it));
     if (m.kind === "wonder") return this.app.openWonder(m.it);
     if (c) this.app.openCity(c);
-  }
-
-  searchables() {
-    const out = [];
-    // Treffer einer Ebene: Ebene einschalten (Schalter zieht über den Store nach) und hinfliegen
-    const goTo = (layer, p, z) => () => { this.set(layer, true); this.app.cam.flyTo(p.x, p.y, z); this.app.request(); };
-    for (const w of this.app.wonders?.wonders ?? []) out.push({ label: w.name, sub: w.kind_label, go: () => this.app.openWonder(w), score: 5e5 });
-    for (const c of this.app.cities) if (c.mayor && !c.mayor.vacant) out.push({ label: c.mayor.name, sub: `${c.mayor.title} ${c.name}`, go: () => this.app.openCity(c), score: 2e5 });
-    for (const k of this.app.kreise) if (k.landrat) out.push({ label: k.landrat.name, sub: `${k.landrat.title} ${k.name}`, go: () => this.app.openKreis(this.app.kreise.indexOf(k)), score: 3e5 });
-    for (const m of this.app.region.mdb ?? []) out.push({ label: m.name, sub: `MdB, WK ${m.wk} ${this.app.region.wahlkreise[m.wk] ?? ""}`, go: () => { const c = this.app.cities.find(c => c.wahlkreise?.includes(m.wk)); if (c) this.app.openCity(c, { tab: "politics" }); }, score: 1e5 });
-    for (const s of this.transit?.stops ?? []) out.push({ label: s.name, sub: (s.mode === "s" ? "S-Bahn · " : "Stadtbahn · ") + this.transit.linesOf(s).map(l => l.ref).join(" "), go: goTo("transit", s, 2.4), score: 1.5 });
-    for (const s of this.app.infrastructure?.stations ?? []) if (s.kind !== "halt") out.push({ label: s.name, sub: "Bahnhof", go: () => { this.app.cam.flyTo(s.x, s.y, 2.4); this.app.request(); }, score: 1 });
-    for (const l of this.ext) if (l.search !== false) for (const s of l.sites) out.push({ label: s.short && s.short !== s.name ? `${s.short} – ${s.name}` : s.name, sub: [l.label, this.app.byId.get(s.city)?.name].filter(Boolean).join(" · "), go: goTo(l.id, s, 2), score: l.score ?? 3 });
-    return out;
   }
 }

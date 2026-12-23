@@ -2,7 +2,7 @@
 import { fmt, fmtInt, fmtShort, fmtPct, esc, safeUrl, safeColor, credit } from "./format.js";
 import { wonderFacts } from "./core/domain/wonder.js";
 import { icon } from "./icons.js";
-import { KREIS_COLORS } from "./terrain.js";
+import { KREIS_COLORS } from "./core/domain/kreis.js";
 import { rankOf as rankIn } from "./core/domain/lens.js";
 
 const PARTY = [["cdu", "CDU", "#a3a8ae"], ["afd", "AfD", "#1f8bd4"], ["spd", "SPD", "#d9252a"], ["gruene", "Grüne", "#4c9a2a"], ["linke", "Linke", "#b5137a"], ["fdp", "FDP", "#f2c500"], ["bsw", "BSW", "#7b2450"], ["fw", "Freie Wähler", "#f08a1a"], ["other", "Andere", "#7d838b"]];
@@ -45,7 +45,7 @@ const srcLine = (app, ids) => {
 const sectionBlock = s => {
   const bars = s.items.filter(i => i.share != null), texts = s.items.filter(i => i.text), tags = s.items.filter(i => i.tag);
   return `<section><h3>${esc(s.title)}${s.note ? ` <small>${esc(s.note)}</small>` : ""}</h3>
-    ${bars.length ? `<div class="bars">${bars.map(i => bar(i.label, i.share, 1, fmtPct(i.share, 0), safeColor(i.color))).join("")}</div>` : ""}
+    ${bars.length ? `<div class="bars">${bars.map(i => bar(i.label, i.share, 1, i.value != null ? esc(i.value) : fmtPct(i.share, 0), safeColor(i.color))).join("")}</div>` : ""}
     ${tags.length ? `<div class="chips-row">${tags.map(i => `<span class="pill">${esc(i.tag)}</span>`).join("")}</div>` : ""}
     ${texts.map(i => `<p>${esc(i.text)}</p>`).join("")}</section>`;
 };
@@ -83,11 +83,8 @@ export function cityPanel(app, c, cur) {
   const avg = key => cells.reduce((s, i) => s + w.pct[key][i], 0) / n / 100;
   const elevs = cells.map(i => w.elev[i]);
   const wonders = (app.wonders?.wonders ?? []).filter(x => x.city === c.id);
-  const routesIn = (app.commuters?.routes ?? []).filter(r => r.to === c.id).slice(0, 6);
-  const routesOut = (app.commuters?.routes ?? []).filter(r => r.from === c.id).slice(0, 6);
-  const stations = (app.infrastructure?.stations ?? []).filter(s => s.city === c.id);
   // Beiträge der Erweiterungen (site/js/features/)
-  const badges = app.registry?.badges("city", c) ?? [], ext = tab => app.registry?.sections("city", c, { tab, look: "civ" }) ?? [], landExt = ext("land");
+  const badges = app.registry?.badges("city", c) ?? [], ext = tab => app.registry?.sections("city", c, { tab, look: "civ" }) ?? [], landExt = ext("land"), workExt = ext("work");
   const pill = [`<span class="pill" style="border-color:${KREIS_COLORS[c.kreis]};color:${KREIS_COLORS[c.kreis]}">${esc(k.name)}</span>`];
   if (c.capital) pill.push(`<span class="pill gold">Landeshauptstadt</span>`);
   else if (k.seat === c.id) pill.push(`<span class="pill gold">Kreisstadt</span>`);
@@ -148,13 +145,10 @@ export function cityPanel(app, c, cur) {
       ${kpi("Hebesatz", fmtInt(c.trade_tax_rate) + " %", "Gewerbesteuer")}
       ${kpi("Steuerkraft", fmtInt(c.tax_power_pc) + " €", "je Einwohner")}</div></section>` : ""}
     ${c.unemployed != null ? `<div class="kpis">${kpi("Arbeitslose 2025", fmtInt(c.unemployed), `${fmt(c.unemployed_pk, 1)} je 1.000 EW · Region ${fmt(app.region.unemployed_pk, 1)}`)}${c.overnights != null ? kpi("Übernachtungen 2024", fmtShort(c.overnights), `${fmtInt(c.beds)} Schlafplätze`) : kpi("Langzeitarbeitslose", fmtInt(c.unemployed_long), "")}</div>` : ""}
-    ${routesIn.length ? `<section><h3>Größte Pendlerströme hierher</h3><div class="bars">${routesIn.map(r => bar(app.byId.get(r.from).name, r.n, routesIn[0].n, fmtInt(r.n), KREIS_COLORS[app.byId.get(r.from).kreis])).join("")}</div></section>` : ""}
-    ${routesOut.length ? `<section><h3>Größte Pendlerströme von hier</h3><div class="bars">${routesOut.map(r => bar(app.byId.get(r.to).name, r.n, routesOut[0].n, fmtInt(r.n), KREIS_COLORS[app.byId.get(r.to).kreis])).join("")}</div></section>` : ""}
-    ${!routesIn.length && !routesOut.length ? `<p>Kein Pendlerstrom von oder nach ${esc(c.name)} erreicht 1.000 Erwerbstätige.</p>` : ""}
+    ${workExt.map(sectionBlock).join("")}
     ${sectorBlock(app, k).replace("<h3>", `<h3>${esc(k.name)}: `)}
     <div class="kpis">${kpi("BIP " + esc(k.short), fmtShort(k.gdp) + " €", `${fmtInt(k.gdp / k.workers)} € je Erwerbstätigen`)}${kpi("Verfügb. Einkommen", fmtInt(k.income_per_capita) + " €", "je Einwohner im Kreis")}</div>
-    ${stations.length ? `<section><h3>Bahnhöfe <small>${stations.length}</small></h3><p>${stations.map(s => esc(s.name)).join(" · ")}</p></section>` : ""}
-    ${srcLine(app, ["ba_gemband", "svb_bw", "pendleratlas", "genesis", "vgrdl", "osm"])}`;
+    ${srcLine(app, ["ba_gemband", "svb_bw", "pendleratlas", "genesis", "vgrdl", ...workExt.flatMap(s => s.sources ?? [])])}`;
 
   const politics = `
     <div class="kpis">${kpi("Wahlbeteiligung", fmtPct(c.turnout), `Region ${fmtPct(reg.turnout)}`)}${kpi("Wahlberechtigte", fmtInt(c.voters), "Bundestagswahl 2025")}</div>

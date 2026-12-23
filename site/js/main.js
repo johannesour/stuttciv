@@ -7,6 +7,7 @@ import { Minimap } from "./minimap.js";
 import { App } from "./app.js";
 import { SciFi } from "./scifi.js";
 import { createStore } from "./core/store.js";
+import { createLayers } from "./core/layers.js";
 import { openData } from "./core/data.js";
 import { installPlugins } from "./core/plugins.js";
 import { FEATURES } from "./features/index.js";
@@ -32,8 +33,9 @@ async function boot() {
   cam.fit(1.0); fitRegion();
 
   let saved = null; try { saved = localStorage.getItem("stuttciv-look"); } catch { /* Speicher gesperrt */ }
-  const store = createStore({ look: "civ", lens: null, sel: null, layers: null });
-  const app = new App({ world, cities, kreise, region, grid, cam, map, store, registry, ...extra });
+  const store = createStore({ look: "civ", lens: null, sel: null, layers: {} });
+  const layers = createLayers(store, registry, extra);
+  const app = new App({ world, cities, kreise, region, grid, cam, map, store, registry, layerModel: layers, ...extra });
   const banners = new Banners(document.getElementById("banners"), cities, cam, c => app.openCity(c));
   const mini = new Minimap(document.getElementById("minimap"), world, grid, map.terrain, cam);
   mini.setBorders({ region: map.borderRegion, kreis: map.borderKreis });
@@ -96,9 +98,8 @@ async function boot() {
 
   // Look-Umschalter: Civ ⟷ Sci-Fi. Kamera, Auswahl und Linse wandern mit.
   sf = new SciFi(document.getElementById("scifi"),
-    { world, cities, region, kreise, commuters: extra.commuters, lenses: extra.lenses, wonders: extra.wonders,
-      infrastructure: extra.infrastructure, sources: extra.sources, transit: extra.transit },
-    { app, store, registry, modals, share: () => app.share(), toCiv: () => setLook("civ") });
+    { world, cities, region, kreise, lenses: extra.lenses, wonders: extra.wonders, sources: extra.sources },
+    { app, store, registry, layers, modals, share: () => app.share(), toCiv: () => setLook("civ") });
   const sw = document.getElementById("look-switch"), brand = document.getElementById("brand");
   const setLook = (next, meta) => store.set({ look: next }, meta);
   // Look-Wechsel: Auswahl und Linse liegen im Store, nur die Kamera wird übergeben

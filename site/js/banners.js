@@ -1,5 +1,5 @@
 // Gemeinde-Banner als DOM-Elemente mit Kollisions-LOD
-import { KREIS_COLORS } from "./terrain.js";
+import { KREIS_COLORS } from "./core/domain/kreis.js";
 import { fmtShort, esc } from "./format.js";
 
 export class Banners {

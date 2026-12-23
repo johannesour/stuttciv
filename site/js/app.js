@@ -9,6 +9,7 @@ import { CityView } from "./cityview.js";
 import { sameSel } from "./core/store.js";
 import { bindUrl } from "./core/urlstate.js";
 import { search } from "./core/domain/search.js";
+import { searchPool } from "./core/domain/places.js";
 
 export class App {
   constructor(d) {
@@ -92,25 +93,27 @@ export class App {
     inp.addEventListener("input", () => {
       idx = 0;
       if (!inp.value.trim()) { items = []; render(); return; }
-      const pool = [
-        ...this.cities.map(c => ({ label: c.name, sub: `${fmtShort(c.population)} · ${this.kreise[c.kreis].short}`, go: () => this.openCity(c), score: c.population })),
-        ...this.kreise.map((k, i) => ({ label: k.name, sub: k.ags === "08111" ? "Stadtkreis" : "Landkreis", go: () => this.openKreis(i), score: 1e7 })),
-        ...this.layers.searchables(),
-      ];
+      const pool = this.pool ??= searchPool(this, this.layerModel);
       items = search(pool, inp.value, 9);
       render();
     });
     inp.addEventListener("keydown", e => {
       if (e.key === "ArrowDown") { idx = Math.min(items.length - 1, idx + 1); render(); e.preventDefault(); }
       if (e.key === "ArrowUp") { idx = Math.max(0, idx - 1); render(); e.preventDefault(); }
-      if (e.key === "Enter" && items[idx]) { items[idx].go(); inp.value = ""; items = []; render(); inp.blur(); }
+      if (e.key === "Enter" && items[idx]) { this.openHit(items[idx]); inp.value = ""; items = []; render(); inp.blur(); }
       if (e.key === "Escape") { inp.value = ""; items = []; render(); inp.blur(); }
     });
     ul.addEventListener("pointerdown", e => {
       const li = e.target.closest("li"); if (!li) return;
-      e.preventDefault(); items[+li.dataset.i].go(); inp.value = ""; items = []; render(); inp.blur();
+      e.preventDefault(); this.openHit(items[+li.dataset.i]); inp.value = ""; items = []; render(); inp.blur();
     });
     inp.addEventListener("blur", () => setTimeout(() => { ul.hidden = true; }, 150));
+  }
+
+  openHit(hit) {
+    if (hit.layer) this.layerModel.show(hit.layer);
+    if (hit.sel) this.select(hit.sel, { tab: hit.tab });
+    else { this.cam.flyTo(...hit.at, 2.4); this.request(); }
   }
 
   // ── Interaktion auf der Karte ──────────────────────
@@ -191,7 +194,7 @@ export class App {
     if (!sel) return this.hidePanel();
     const obj = this.resolveSel(sel);
     if (!obj) return this.store.set({ sel: null }, { history: "replace" });
-    ({ city: () => this.showCity(obj, opts), kreis: () => this.showKreis(sel.id), wonder: () => this.showWonder(obj), region: () => this.showRegion() })[sel.kind]();
+    ({ city: () => this.showCity(obj, opts), kreis: () => this.showKreis(sel.id), wonder: () => this.showWonder(obj), region: () => this.showRegion(), site: () => this.showPlace(obj, 2, opts), stop: () => this.showPlace(obj, 2.4, opts) })[sel.kind]();
   }
   resolveSel(sel) {
     switch (sel.kind) {
@@ -199,8 +202,14 @@ export class App {
       case "kreis": return this.kreise[sel.id] ?? null;
       case "wonder": return this.wonders?.wonders.find(w => w.id === sel.id) ?? null;
       case "region": return this.region;
+      case "site": case "stop": return this.layerModel.find(sel)?.obj ?? null;
       default: return null;
     }
+  }
+  // Orte und Haltestellen haben in Civ kein eigenes Panel: hinfliegen, die Ebene hebt sie hervor
+  showPlace(p, z, { fly = true } = {}) {
+    this.hidePanel();
+    if (fly) this.cam.flyTo(p.x, p.y, Math.max(this.cam.z, z));
   }
   hidePanel() {
     this.panel.hidden = true; this.sel = null; this.selKind = null; this.selPath = null;
@@ -247,7 +256,7 @@ export class App {
     this.request();
   }
 
-  // ── Auswahl ⇄ URL-Token ────────────────────────────
+  // ── Auswahl ⇄ URL-Token (Orte und Haltestellen haben keine Adresse) ──
   selToken(sel) {
     const o = this.resolveSel(sel); if (!o) return null;
     switch (sel.kind) {
