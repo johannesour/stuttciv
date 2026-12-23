@@ -12,6 +12,16 @@ except Exception:
     HEADERS = []
 
 class H(http.server.SimpleHTTPRequestHandler):
+    # /dev/… kommt aus dem Ordner dev/ neben site/ (Smoke-Test), der nie ausgeliefert wird
+    def translate_path(self, path):
+        if path.split("?")[0].startswith("/dev/"):
+            home, self.directory = self.directory, str(ROOT / "dev")
+            try:
+                return super().translate_path(path[4:])
+            finally:
+                self.directory = home
+        return super().translate_path(path)
+
     def end_headers(self):
         self.send_header("Cache-Control", "no-store")
         for k, v in HEADERS:

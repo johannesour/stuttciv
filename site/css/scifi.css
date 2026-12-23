@@ -59,8 +59,9 @@
 #scifi .modes button[aria-pressed="true"] .k, #scifi .modes button[aria-pressed="true"] kbd { color: var(--void) }
 #scifi .modes button:focus-visible { outline: 1px solid var(--amber); outline-offset: -1px }
 #scifi .sf-legend { margin: 10px 14px 0; padding-top: 10px; border-top: 1px solid rgba(62,240,255,.15) }
-#scifi .sf-legend .bar { height: 8px; margin: 6px 0 4px }
-#scifi .sf-legend .ends { display: flex; justify-content: space-between; color: var(--mute); font-size: 11px }
+#scifi .sf-legend b { font: 500 11px/1.3 var(--f-head); letter-spacing: .14em; text-transform: uppercase; color: var(--mute) }
+#scifi .sf-legend .ramp { height: 8px; margin: 6px 0 4px }
+#scifi .sf-legend .ticks { display: flex; justify-content: space-between; color: var(--mute); font-size: 11px }
 #scifi .sf-legend p { margin: 8px 0 0; color: var(--mute); font-size: 11px; line-height: 1.45 }
 #scifi .sf-scan h2.sig-h { margin: 14px 14px 6px; padding-top: 12px; border-top: 1px solid rgba(62,240,255,.15) }
 #scifi .sf-all { all: unset; box-sizing: border-box; display: flex; justify-content: space-between; width: calc(100% - 28px); margin: 6px 14px 0; padding: 7px 10px; cursor: pointer;
@@ -77,8 +78,8 @@
 #scifi .toggles input { accent-color: #3ef0ff }
 
 /* Dossier */
-#scifi .sf-dossier .x, #scifi .sf-catalog .x { all: unset; position: absolute; top: 10px; right: 18px; width: 28px; height: 28px; display: grid; place-items: center; cursor: pointer; color: var(--mute); border: 1px solid rgba(62,240,255,.25); font-size: 13px }
-#scifi .sf-dossier .x:hover, #scifi .sf-catalog .x:hover { color: var(--cyan); border-color: var(--cyan) }
+#scifi .sf-dossier .close, #scifi .sf-catalog .close { all: unset; position: absolute; top: 10px; right: 18px; width: 28px; height: 28px; display: grid; place-items: center; cursor: pointer; color: var(--mute); border: 1px solid rgba(62,240,255,.25); font-size: 13px }
+#scifi .sf-dossier .close:hover, #scifi .sf-catalog .close:hover { color: var(--cyan); border-color: var(--cyan) }
 #scifi .sf-dossier .lnk { all: unset; cursor: pointer; color: var(--cyan); text-decoration: underline; text-decoration-color: rgba(62,240,255,.4); text-underline-offset: 2px }
 #scifi .sf-dossier .acts { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 4px }
 #scifi .sf-dossier .acts button, #scifi .sf-dossier .acts a { all: unset; cursor: pointer; padding: 6px 10px; border: 1px solid var(--cyan); color: var(--cyan); font: 600 12.5px/1 var(--f-head); letter-spacing: .1em; text-transform: uppercase }
@@ -96,7 +97,7 @@
 #scifi .sites button:hover { color: var(--cyan) }
 #scifi .sf-dossier { right: max(16px, env(safe-area-inset-right, 0px)); top: calc(env(safe-area-inset-top, 0px) + 74px); width: 360px; max-height: calc(100% - 172px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)); overflow-y: auto; padding: 16px 18px 18px; font-size: 14px;
   --mute: #a6c8d0; --cyan-dim: #63bdc9 }
-#scifi .sf-dossier .class { font: 600 12px/1 var(--f-head); letter-spacing: .3em; color: var(--amber) }
+#scifi .sf-dossier .class { font: 600 12px/1.3 var(--f-head); letter-spacing: .3em; color: var(--amber); min-height: 24px; padding-right: 38px }
 #scifi .sf-dossier h1 { margin: 6px 0 2px; font: 700 26px/1.05 var(--f-head); letter-spacing: .04em; text-transform: uppercase; color: var(--text); text-wrap: balance }
 #scifi .sf-dossier .sub { color: var(--mute); font-size: 13px; letter-spacing: .08em }
 #scifi .sf-dossier .big { display: grid; grid-template-columns: 1fr 1fr; gap: 1px; margin: 14px 0; background: rgba(62,240,255,.15); border: 1px solid rgba(62,240,255,.15) }
@@ -149,7 +150,8 @@
 /* Tooltip und Hinweis */
 #scifi .sf-tip { position: absolute; z-index: 4; pointer-events: none; max-width: 280px; padding: 6px 10px; background: rgba(4,10,18,.92); border: 1px solid var(--edge); border-left: 2px solid var(--amber) }
 #scifi .sf-tip b { display: block; font: 600 13px/1.2 var(--f-head); letter-spacing: .06em; text-transform: uppercase; color: var(--text) }
-#scifi .sf-tip span { font-size: 11px; color: var(--cyan) }
+#scifi .sf-tip .row { display: flex; justify-content: space-between; gap: 12px; font-size: 11px; color: var(--mute) }
+#scifi .sf-tip .row span:last-child { color: var(--cyan); text-align: right }
 #scifi .sf-hint { position: absolute; z-index: 4; left: 50%; transform: translateX(-50%); bottom: calc(98px + env(safe-area-inset-bottom, 0px)); padding: 8px 14px;
   background: rgba(4,10,18,.88); border: 1px solid var(--amber); color: var(--amber); font: 600 11px/1 var(--f-head); letter-spacing: .2em; white-space: nowrap; pointer-events: none; animation: sf-blink 2.4s ease-in-out infinite }
 @keyframes sf-blink { 50% { box-shadow: 0 0 16px rgba(255,176,32,.45) } }

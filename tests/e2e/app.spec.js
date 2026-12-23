@@ -197,7 +197,7 @@ test.describe("Civ-Look", () => {
     // Ort wird gezeichnet und liefert seinen Tooltip
     await expect.poll(() => page.evaluate(() => {
       const L = window.__stuttciv.app.layers, h = L.hits.find(h => h.m.it.name === "Patch Barracks");
-      return h ? L.tooltip(h.m) : "";
+      return h ? JSON.stringify(L.describe(h.m)) : "";
     })).toContain("76 ha");
     await page.locator('#look-switch [data-look="scifi"]').click();
     await page.locator('#scifi [data-tool="search"]').click();
@@ -215,7 +215,7 @@ test.describe("Civ-Look", () => {
     await expect(page.locator('[data-layer="startups"]')).toHaveAttribute("aria-pressed", "true");
     await expect.poll(() => page.evaluate(() => {
       const L = window.__stuttciv.app.layers, h = L.hits.find(h => h.m.it.name === "Coworking0711");
-      return h ? L.tooltip(h.m) : "";
+      return h ? JSON.stringify(L.describe(h.m)) : "";
     })).toMatch(/Coworking-Space.*Stuttgart.*Website.*www\.coworking0711\.de/);
     await page.locator('#look-switch [data-look="scifi"]').click();
     await page.locator('#scifi [data-tool="search"]').click();
@@ -232,13 +232,13 @@ test.describe("Civ-Look", () => {
     await page.locator("#search-results li", { hasText: "Weltmarktführer" }).first().click();
     const tip = name => page.evaluate(n => {
       const L = window.__stuttciv.app.layers, h = L.hits.find(h => h.m.it.name === n);
-      return h ? L.tooltip(h.m) : "";
+      return h ? JSON.stringify(L.describe(h.m)) : "";
     }, name);
     await expect.poll(() => tip("EMAG")).toMatch(/Salach.*Beschäftigte.*2,5 Tsd\..*Umsatz.*496,0 Mio\. €.*Weltmarktführer-Index/);
     // Bosch steht als Wunder auf der Karte und trägt dort das Kennzeichen
     expect(await page.evaluate(() => {
       const a = window.__stuttciv.app;
-      return a.layers.tooltip({ kind: "wonder", it: a.wonders.wonders.find(w => w.name === "Robert Bosch") });
+      return JSON.stringify(a.layers.describe({ kind: "wonder", it: a.wonders.wonders.find(w => w.name === "Robert Bosch") }));
     })).toContain("Weltmarktführer");
     await page.locator('#look-switch [data-look="scifi"]').click();
     const find = async q => {
@@ -379,6 +379,28 @@ test.describe("Sci-Fi-Look", () => {
     await expect(page.locator("#scifi")).toContainText(/BÖBLINGEN|Böblingen/);
     await page.locator('#scifi [data-tool="sources"]').click();
     await expect(page.locator("#modal")).toBeVisible();
+  });
+
+  test("Escape schließt nur die Suche, das Panel dahinter bleibt offen", async ({ page }) => {
+    test.skip(isMobile(page), "keine Tastatur");
+    await open(page, { hash: "#ludwigsburg" });
+    await page.locator("#search-input").fill("Filderstadt");
+    await expect(page.locator("#search-results li")).toHaveCount(2);   // Gemeinde und Haltestelle, der Bahnhof nicht noch einmal
+    await page.keyboard.press("Escape");
+    await expect(page.locator("#search-results")).toBeHidden();
+    await expect(page.locator("#panel")).toBeVisible();
+    await page.locator('#look-switch [data-look="scifi"]').click();
+    const d = page.locator("#scifi .sf-dossier"), box = page.locator("#scifi .sf-search");
+    await expect(d).toContainText("Ludwigsburg");
+    await page.locator('#scifi [data-tool="search"]').click();
+    await box.locator("input").fill("xyz");
+    await expect(box).toContainText("KEIN TREFFER");
+    await page.keyboard.press("Escape");
+    await expect(box).toBeHidden();
+    await expect(d).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(d).toBeHidden();
+    await expect(page).toHaveURL(/\/$/);
   });
 
   test("Taste T wechselt den Look (Desktop)", async ({ page }) => {

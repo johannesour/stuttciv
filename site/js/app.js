@@ -1,6 +1,6 @@
 // Oberflächen-Steuerung: Topbar, Tooltip, Auswahl, Panels, Suche, URL-Hash, Linsen, Ebenen
 import { icon } from "./icons.js";
-import { fmtShort, fmtInt, fmt, fmtPct, slug, esc } from "./format.js";
+import { fmtShort, fmtPct, slug, esc } from "./format.js";
 import { cityPanel, kreisPanel, regionPanel, wonderPanel } from "./panels.js";
 import { Lenses } from "./lenses.js";
 import { Layers } from "./layers.js";
@@ -8,20 +8,29 @@ import { modals } from "./modals.js";
 import { CityView } from "./cityview.js";
 import { sameSel } from "./core/store.js";
 import { bindUrl } from "./core/urlstate.js";
-import { search } from "./core/domain/search.js";
 import { searchPool } from "./core/domain/places.js";
+import { describeCell } from "./core/domain/describe.js";
+import { Tooltip } from "./ui/tooltip.js";
+import { Sheet } from "./ui/sheet.js";
+import { SearchBox } from "./ui/searchbox.js";
 
 export class App {
   constructor(d) {
     Object.assign(this, d);
     this.lensData = d.lenses; delete this.lenses;
-    this.byId = new Map(this.cities.map(c => [c.id, c]));
     this.bySlug = new Map(this.cities.map(c => [slug(c.name), c]));
     this.sel = null; this.selKind = null; this.selPath = null; this.hoverCell = -1;
     this.shown = null;   // Auswahl, die das Civ-Panel gerade zeigt
     this.animating = false;
     this.panel = document.getElementById("panel");
-    this.tip = document.getElementById("tooltip");
+    this.sheet = new Sheet(this.panel, {
+      onClose: () => this.closePanel(), onTab: t => { this.lastTab = t; },
+      actions: {
+        city: id => this.openCity(this.byId.get(id)), kreis: k => this.openKreis(+k), lens: id => this.lenses.set(id),
+        wonder: id => this.openWonder(this.wonders.wonders.find(w => w.id === id)), cityview: () => this.cityview.open(this.sel),
+      },
+    });
+    this.tip = new Tooltip(document.getElementById("tooltip"));
     this.map.overlays.push((ctx, info) => this.drawSelection(ctx, info));
   }
 
@@ -71,45 +80,26 @@ export class App {
     document.getElementById("brand").addEventListener("click", () => this.openRegion());
     const el = document.getElementById("yields");
     el.innerHTML = this.yields().map(y => `<button class="yield${y.opt ? " opt" : ""}" data-k="${y.k}" title="${esc(y.label)}" style="color:${y.c}">${icon(y.k)}<span class="yv"><span class="v">${y.pct ? fmtPct(y.v) : fmtShort(y.v) + (y.eur ? " €" : "")}</span><small class="yl">${esc(y.short)}</small></span></button>`).join("");
-    el.addEventListener("click", e => { const b = e.target.closest(".yield"); if (b) modals.yieldReport(this, b.dataset.k); });
+    el.addEventListener("click", e => { const b = e.target.closest(".yield"); if (b) modals.yieldReport(this.data, b.dataset.k); });
   }
 
   wireTools() {
     const set = (id, k, fn) => { const b = document.getElementById(id); b.innerHTML = icon(k) + `<span class="tl">${b.title.replace("Ansicht ", "").replace(/^t/, "T")}</span>`; b.addEventListener("click", fn); };
-    set("btn-advisors", "hall", () => modals.advisors(this));
+    set("btn-advisors", "hall", () => this.advisors());
     set("btn-share", "share", () => this.share());
-    set("btn-help", "help", () => modals.help(this));
-    set("btn-pedia", "book", () => modals.sources(this));
+    set("btn-help", "help", () => this.help());
+    set("btn-pedia", "book", () => modals.sources(this.data));
   }
+
+  advisors() { modals.advisors(this.data, { onCity: id => this.openCity(this.byId.get(id)) }); }
+  help() { modals.help(this.data, { onWelcome: () => this.showWelcome?.() }); }
 
   // ── Suche ──────────────────────────────────────────
   wireSearch() {
-    const inp = document.getElementById("search-input"), ul = document.getElementById("search-results");
-    let items = [], idx = 0;
-    const render = () => {
-      ul.innerHTML = items.map((it, i) => `<li role="option" aria-selected="${i === idx}" data-i="${i}"><span>${esc(it.label)}</span><small>${esc(it.sub)}</small></li>`).join("");
-      ul.hidden = !items.length;
-    };
-    inp.addEventListener("input", () => {
-      idx = 0;
-      if (!inp.value.trim()) { items = []; render(); return; }
-      const pool = this.pool ??= searchPool(this, this.layerModel);
-      items = search(pool, inp.value, 9);
-      render();
+    new SearchBox(document.getElementById("search-input"), document.getElementById("search-results"), {
+      pool: () => this.pool ??= searchPool(this.data, this.layerModel), onPick: hit => this.openHit(hit),
     });
-    inp.addEventListener("keydown", e => {
-      if (e.key === "ArrowDown") { idx = Math.min(items.length - 1, idx + 1); render(); e.preventDefault(); }
-      if (e.key === "ArrowUp") { idx = Math.max(0, idx - 1); render(); e.preventDefault(); }
-      if (e.key === "Enter" && items[idx]) { this.openHit(items[idx]); inp.value = ""; items = []; render(); inp.blur(); }
-      if (e.key === "Escape") { inp.value = ""; items = []; render(); inp.blur(); }
-    });
-    ul.addEventListener("pointerdown", e => {
-      const li = e.target.closest("li"); if (!li) return;
-      e.preventDefault(); this.openHit(items[+li.dataset.i]); inp.value = ""; items = []; render(); inp.blur();
-    });
-    inp.addEventListener("blur", () => setTimeout(() => { ul.hidden = true; }, 150));
   }
-
   openHit(hit) {
     if (hit.layer) this.layerModel.show(hit.layer);
     if (hit.sel) this.select(hit.sel, { tab: hit.tab });
@@ -126,23 +116,13 @@ export class App {
     const site = this.layers.hit(sx, sy);
     if (i !== this.hoverCell) { this.hoverCell = i; this.request(); }
     if (i < 0) return this.hideTooltip();
-    const w = this.world, t = w.tables;
-    const g = w.gem[i], c = g >= 0 ? this.cities[g] : null;
-    const terrain = [t.base[w.base[i]], t.feat[w.feat[i]], w.rel[i] ? t.rel[w.rel[i]] : ""].filter(Boolean).join(" · ");
-    let html = site ? this.layers.tooltip(site) : `<b>${c ? esc(c.name) : "Außerhalb der Region"}</b>`;
-    if (!site) {
-      if (c) html += `<div class="row"><span>${this.kreise[c.kreis].name}</span><span>${fmtShort(c.population)} EW</span></div>`;
-      html += `<div class="row"><span>Gelände</span><span>${terrain}</span></div><div class="row"><span>Höhe</span><span>${fmtInt(w.elev[i])} m ü. NHN</span></div>`;
-      html += this.lenses.tooltipRow(i);
-      const di = this.cityview.active && this.cityview.cellInfo(i);
-      if (di) html += `<div class="row"><span>Bezirk</span><span style="color:${di.cat.color}">${esc(di.cat.name)}${di.label ? " · " + esc(di.label) : ""}</span></div>`;
-    }
-    this.tip.innerHTML = html; this.tip.hidden = false;
-    const r = this.tip.getBoundingClientRect();
-    const x = Math.min(sx + 16, innerWidth - r.width - 8), y = Math.min(sy + 16, innerHeight - r.height - 8);
-    this.tip.style.left = x + "px"; this.tip.style.top = y + "px";
+    if (site) return this.tip.show(this.layers.describe(site), sx, sy);
+    const what = describeCell(i, this, this.lenses.active);
+    const di = this.cityview.active && this.cityview.cellInfo(i);
+    if (di) what.rows.push(["Bezirk", [di.cat.name, di.label].filter(Boolean).join(" · "), di.cat.color]);
+    this.tip.show(what, sx, sy);
   }
-  hideTooltip() { this.tip.hidden = true; if (this.hoverCell !== -1) { this.hoverCell = -1; this.request(); } }
+  hideTooltip() { this.tip.hide(); if (this.hoverCell !== -1) { this.hoverCell = -1; this.request(); } }
   click(sx, sy) {
     const site = this.layers.hit(sx, sy);
     if (site) return this.layers.open(site);
@@ -167,22 +147,6 @@ export class App {
   }
 
   // ── Panels ─────────────────────────────────────────
-  showPanel(html, onMount) {
-    this.panel.innerHTML = html; this.panel.hidden = false;
-    this.panel.querySelector(".close")?.addEventListener("click", () => this.closePanel());
-    const tabs = this.panel.querySelectorAll(".tabs button");
-    tabs.forEach(b => b.addEventListener("click", () => {
-      tabs.forEach(t => t.setAttribute("aria-selected", t === b));
-      this.panel.querySelectorAll("[data-tab]").forEach(s => s.hidden = s.dataset.tab !== b.dataset.t);
-      this.lastTab = b.dataset.t;
-    }));
-    this.panel.querySelectorAll("[data-city]").forEach(a => a.addEventListener("click", () => this.openCity(this.byId.get(a.dataset.city))));
-    this.panel.querySelectorAll("[data-kreis]").forEach(a => a.addEventListener("click", () => this.openKreis(+a.dataset.kreis)));
-    this.panel.querySelectorAll("[data-lens]").forEach(a => a.addEventListener("click", () => this.lenses.set(a.dataset.lens)));
-    this.panel.querySelectorAll("[data-wonder]").forEach(a => a.addEventListener("click", () => this.openWonder(this.wonders.wonders.find(w => w.id === a.dataset.wonder))));
-    this.panel.querySelectorAll("[data-cityview]").forEach(a => a.addEventListener("click", () => this.cityview.open(this.sel)));
-    onMount?.(this.panel);
-  }
   closePanel() { this.store.set({ sel: null }); }
   openCity(c, opts) { if (c) this.select({ kind: "city", id: c.id }, opts); }
   openKreis(k) { if (this.kreise[k]) this.select({ kind: "kreis", id: k }); }
@@ -212,7 +176,7 @@ export class App {
     if (fly) this.cam.flyTo(p.x, p.y, Math.max(this.cam.z, z));
   }
   hidePanel() {
-    this.panel.hidden = true; this.sel = null; this.selKind = null; this.selPath = null;
+    this.sheet.hide(); this.sel = null; this.selKind = null; this.selPath = null;
     this.banners?.setActive(null);
     if (this.cityview.active) this.cityview.close();
     this.request();
@@ -228,7 +192,7 @@ export class App {
       const dy = innerWidth > 720 ? 0 : this.cam.vh * 0.28 / z;   // Handy: Panel unten, Ort nach oben
       this.cam.flyTo(c.x + dx, c.y + dy, z);
     }
-    this.showPanel(cityPanel(this, c, tab || this.lastTab));
+    this.sheet.show(cityPanel(this.data, c, tab || this.lastTab));
     this.request();
   }
   showKreis(k) {
@@ -238,7 +202,7 @@ export class App {
     let x = 0, y = 0; for (const i of cells) { x += this.grid.cx[i]; y += this.grid.cy[i]; }
     this.cam.flyTo(x / cells.length + (innerWidth > 720 ? 200 / 0.3 : 0), y / cells.length, 0.3);
     this.banners.setActive(null);
-    this.showPanel(kreisPanel(this, k));
+    this.sheet.show(kreisPanel(this.data, k, this.lastTab));
     this.request();
   }
   showWonder(w) {
@@ -246,13 +210,13 @@ export class App {
     this.selPath = this.map.outline([w.cell]);
     this.banners.setActive(null);
     this.cam.flyTo(w.x + (innerWidth > 720 ? 200 / 1.8 : 0), w.y, 1.8);
-    this.showPanel(wonderPanel(this, w));
+    this.sheet.show(wonderPanel(this.data, w));
     this.request();
   }
   showRegion() {
     this.sel = null; this.selKind = "region"; this.selPath = null; this.banners.setActive(null);
     this.cam.flyTo(this.world.width / 2 + (innerWidth > 720 ? 160 / this.cam.minZ : 0), this.world.height / 2, this.cam.minZ * 1.05);
-    this.showPanel(regionPanel(this));
+    this.sheet.show(regionPanel(this.data, this.lastTab));
     this.request();
   }
 

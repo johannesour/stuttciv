@@ -398,8 +398,6 @@ const BY_KIND = { landmark: "palace", museum: "museum", leisure: "garden", natur
 export function motifOf(kind, it) {
   if (kind === "wonder") return BY_SHORT[it.short] || BY_KIND[it.kind] || "museum";
   if (kind === "site") return ART[it.sprite] ? it.sprite : "museum";   // Orte aus Erweiterungen
-  if (kind === "airport") return "airport";
-  if (kind === "port") return "port";
   return "museum";
 }
 

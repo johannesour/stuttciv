@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Stuttciv Smoke-Test</title>
+<!-- Nur lokal: pipeline/serve.py liefert den Ordner dev/ zusätzlich zu site/ aus, live gibt es ihn nicht -->
+<base href="/">
+<link rel="stylesheet" href="css/style.css">
+<link rel="stylesheet" href="css/scifi.css">
+<link rel="stylesheet" href="dev/smoke.css">
+</head>
+<body class="smoke">
+<main>
+  <h1>Smoke-Test</h1>
+  <p id="summary" role="status">läuft …</p>
+  <ul id="checks"></ul>
+  <h2>Ebenen und Motive</h2><div id="layers"></div>
+  <h2>Legenden</h2><div id="legends"></div>
+  <h2>Tooltips</h2><div id="tips"></div>
+</main>
+<!-- Gerüst, das die Module erwarten -->
+<div class="stage"><div id="scifi" class="stage-scifi"></div></div>
+<div id="modal" hidden></div>
+<script type="module" src="dev/smoke.js"></script>
+</body>
+</html>

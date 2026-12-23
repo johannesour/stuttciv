@@ -1,8 +1,9 @@
 // Karten-Ebenen der Civ-Ansicht: zeichnet Wunder und alles, was die Erweiterungen an Orten, Strömen, Wegen und Netzen anmelden
 import { icon } from "./icons.js";
-import { fmtShort, esc, safeColor } from "./format.js";
+import { esc, safeColor } from "./format.js";
 import { sprite, drawSprite, motifOf } from "./sprites.js";
 import { Transit } from "./transit.js";
+import { describePlace } from "./core/domain/describe.js";
 
 const KIND_COLOR = { landmark: "#e8b923", museum: "#b07ce8", leisure: "#8cc152", natural: "#a7c4a0", science: "#5aa9e6", company: "#e08a3c" };
 
@@ -208,25 +209,7 @@ export class Layers {
     return null;
   }
 
-  tooltip(m) {
-    const it = m.it;
-    const city = it.city ? this.app.byId.get(it.city)?.name : "";
-    if (m.kind === "wonder") {
-      const met = it.metrics ?? {};
-      const row = (l, v) => v ? `<div class="row"><span>${l}</span><span>${v}</span></div>` : "";
-      const badges = this.app.registry?.badges("wonder", it) ?? [];
-      return `<b>${esc(it.name)}</b><div class="row"><span>${esc(it.kind_label)}</span><span>${esc(city)}</span></div>` +
-        badges.map(b => `<div class="row"><span>${esc(b.name)}</span><span>${esc(b.label)}</span></div>`).join("") +
-        row("Beschäftigte", met.employees && `${fmtShort(met.employees.value)}${met.employees.year ? " (" + met.employees.year + ")" : ""}`) +
-        row("Studierende", met.students && `${fmtShort(met.students.value)}${met.students.year ? " (" + met.students.year + ")" : ""}`) +
-        row("Besucher", met.visitors && `${fmtShort(met.visitors.value)} (${met.visitors.year})`) +
-        row("Seit", met.inception);
-    }
-    if (m.kind === "stop") return `<b>${esc(it.name)}</b><div class="row"><span>${esc(m.layer.net.modes[it.mode])}${city ? " · " + esc(city) : ""}</span></div><div class="badges">${this.art.get(m.layer.id).net.badges(it)}</div>`;
-    if (m.kind === "site") return `<b>${esc(it.name)}</b><div class="row"><span>${esc(it.sub)}</span><span>${esc(it.value ?? city)}</span></div>` +
-      (it.tip ?? []).map(([a, b]) => `<div class="row"><span>${esc(a)}</span>${b == null ? "" : `<span>${esc(b)}</span>`}</div>`).join("");
-    return "";
-  }
+  describe(m) { return describePlace({ kind: m.kind, obj: m.it, layer: m.layer }, this.app); }
 
   open(m) {
     const c = m.it.city ? this.app.byId.get(m.it.city) : null;

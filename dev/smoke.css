@@ -1,0 +1,16 @@
+/* style.css sperrt das Scrollen der Seite, hier wird es gebraucht */
+html, body.smoke { height: auto; overflow: auto; position: static; }
+.smoke main { max-width: 1200px; margin: 0 auto; padding: 24px; user-select: text; }
+.smoke h1, .smoke h2 { font-family: var(--f-display); color: var(--gold); }
+.smoke #summary { font-size: 18px; font-weight: 700; }
+.smoke .ok::before { content: "✓ "; color: var(--good); }
+.smoke .bad { color: var(--bad); }
+.smoke .bad::before { content: "✗ "; }
+.smoke #checks { list-style: none; padding: 0; line-height: 1.6; }
+.smoke #checks small { color: var(--parch-dim); }
+.smoke #layers, .smoke #legends, .smoke #tips { display: flex; flex-wrap: wrap; gap: 14px; }
+.smoke .card { background: var(--slate); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; }
+.smoke .legend { position: static; }
+.smoke .stage { position: relative; height: 0; overflow: hidden; }
+.smoke #tooltip, .smoke #scifi .sf-tip { position: static; }
+.smoke .as-scifi { background: #04070c; }

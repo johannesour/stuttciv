@@ -20,7 +20,7 @@ const TEXT = {
     lead: "179 Kolonien (Gemeinden) in sechs Sektoren (Kreisen). Höhe und Farbe der Säulen zeigen echte Daten aus offenen Quellen.",
     steps: [
       ["Kolonie anvisieren", "Klick auf einen Leuchtpfeiler oder eine Fläche öffnet das Dossier mit Telemetrie, Wahl und Steuerverlauf."],
-      ["Scan-Modus wählen", "Links (am Handy unten) oder mit den Tasten 1–8. „Alle Scans“ zeigt alle 55 Kennzahlen."],
+      ["Scan-Modus wählen", "Links (am Handy unten) oder mit den Tasten 1–8. „Alle Scans“ zeigt jede Kennzahl."],
       ["Look wechseln", "Oben links geht es zurück zur Civ-Karte, auch mit der Taste T."],
     ],
     start: "Nexus Stuttgart anvisieren", explore: "Frei scannen",

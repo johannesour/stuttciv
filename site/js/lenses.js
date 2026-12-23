@@ -1,6 +1,7 @@
 // Daten-Linsen: Einfärbung der Hexes, Legende, Menü
-import { esc, credit } from "./format.js";
-import { formatValue, valueAt, colorOf, legendMid, ensureValues } from "./core/domain/lens.js";
+import { esc } from "./format.js";
+import { valueAt, colorOf, ensureValues } from "./core/domain/lens.js";
+import { legendHtml } from "./ui/legend.js";
 import { icon } from "./icons.js";
 
 export class Lenses {
@@ -90,25 +91,7 @@ export class Lenses {
 
   renderLegend() {
     const l = this.active, el = this.legend;
-    if (!l) { el.hidden = true; return; }
-    const src = this.app.sources?.find?.(s => s.id === l.source);
-    let scale;
-    if (l.format === "cat") {
-      const present = new Set(l.values.filter(v => v != null));
-      scale = `<div class="legend-row" style="margin-top:8px">${l.categories.map((c, i) => present.has(i) ? `<span><i style="background:${l.ramp[i]}"></i>${esc(c)}</span>` : "").join("")}</div>`;
-    } else {
-      const [lo, hi] = l.domain, mid = legendMid(l);
-      scale = `<div class="ramp" style="background:linear-gradient(90deg,${l.ramp.join(",")})"></div>
-        <div class="ticks"><span>${formatValue(l, lo)}</span><span>${formatValue(l, mid)}</span><span>${formatValue(l, hi)}</span></div>`;
-    }
-    el.innerHTML = `<b>${esc(l.name)}</b>${scale}<p>${esc(l.description)}</p>${src ? `<p class="src">Quelle: ${credit(src)}</p>` : ""}`;
-    el.hidden = false;
+    el.hidden = !l;
+    if (l) el.innerHTML = legendHtml(l, { source: this.app.sources?.find(s => s.id === l.source) });
   }
-
-  tooltipRow(cell) {
-    const l = this.active;
-    if (!l) return "";
-    return `<div class="row"><span>${esc(l.name)}</span><span>${formatValue(l, this.value(l, cell))}</span></div>`;
-  }
-
 }

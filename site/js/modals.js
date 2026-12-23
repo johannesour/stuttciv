@@ -33,7 +33,7 @@ export const modals = {
       m => { const i = m.querySelector("#share-url"); i.focus(); i.select(); });
   },
 
-  help(app) {
+  help(data, { onWelcome } = {}) {
     const sf = document.body.dataset.look === "scifi";
     open(head("Anleitung", sf ? "So liest du den Leitstand" : "So liest du die Karte") + `<div class="panel-body">
       <p><button type="button" class="chip" id="help-welcome">Kurzeinführung noch einmal zeigen</button></p>
@@ -43,7 +43,7 @@ export const modals = {
         <tr><td>Sektor</td><td>Landkreis bzw. Stadtkreis. Goldene Linien sind Kreisgrenzen, die cyanfarbene Linie die Regionsgrenze.</td></tr>
         <tr><td>Scan-Modus</td><td>Kennzahl, nach der Säulenhöhe und Farbe gesetzt werden. Tasten 1–8, „Alle Scans“ für alle Linsen.</td></tr>
         <tr><td>Transitströme</td><td>Pendlerströme ab 1.000 Personen am Tag, als wandernde Lichtpunkte.</td></tr>
-        <tr><td>Signaturen</td><td>${esc(["Wunder", "Verkehr", ...app.registry.layers().map(l => l.label)].join(", "))} als Rauten.</td></tr>
+        <tr><td>Signaturen</td><td>${esc(["Wunder", ...data.registry.layers().filter(l => l.sites.length).map(l => l.label.scifi)].join(", "))} als leuchtende Zeichen.</td></tr>
         <tr><td>Credits</td><td>Gewerbesteuer. Klick auf einen Wert in der Kopfleiste öffnet den Ertragsbericht.</td></tr>
       </tbody></table>` : ""}
       <p>Stuttciv zeigt die Region Stuttgart wie ein Rundenstrategiespiel. Jedes Sechseck ist etwa 0,53 km² groß. Gelände, Wälder, Weinberge, Streuobst und Siedlungen stammen aus Satelliten- und OSM-Daten. Jede Zahl stammt aus einer amtlichen oder offenen Quelle.</p>
@@ -51,7 +51,7 @@ export const modals = {
       <table class="data"><tbody>
         <tr><td>Ziehen, Mausrad, Pinch</td><td>Karte verschieben und zoomen</td></tr>
         <tr><td>Klick auf ein Banner oder Hex</td><td>Gemeinde-Panel öffnen</td></tr>
-        <tr><td>Klick auf ein Medaillon</td><td>Wunder, Ressource, Flughafen, Hafen</td></tr>
+        <tr><td>Klick auf ein Gebäude</td><td>Wunder öffnen, bei anderen Orten ihre Gemeinde</td></tr>
         <tr><td><kbd>/</kbd></td><td>Suche nach Gemeinden, Kreisen, Wundern, Bahnhöfen</td></tr>
         <tr><td><kbd>Esc</kbd></td><td>Panel schließen</td></tr>
         <tr><td>Doppelklick</td><td>hineinzoomen</td></tr>
@@ -63,11 +63,11 @@ export const modals = {
       <p>Linsen färben die Karte nach einer Kennzahl ein: Dichte, Pendler, Einkommen, Wahl, Höhe und mehr. Ebenen blenden Verkehr, Wunder, Ressourcen, Pendlerströme und Militär ein und aus.</p>
       <h3>Banner</h3>
       <p>Die Farbe zeigt den Kreis, die Zahl die Einwohner. Beim Herauszoomen bleiben nur die größeren Orte sichtbar. Der Stern markiert die Landeshauptstadt.</p>
-    </div>`, m => m.querySelector("#help-welcome")?.addEventListener("click", () => { modals.close(); app.showWelcome?.(); }));
+    </div>`, m => m.querySelector("#help-welcome")?.addEventListener("click", () => { modals.close(); onWelcome?.(); }));
   },
 
-  sources(app) {
-    const s = app.sources ?? [];
+  sources(data) {
+    const s = data.sources ?? [];
     open(head("Quellen und Methodik", "Woher die Zahlen kommen", `${s.length} Quellen, alle offen zugänglich`) + `<div class="panel-body">
       <p>Ein Build-Skript lädt jede Quelle, speichert sie mit Prüfsumme und rechnet sie auf Gemeinden und Hexes um. Die Auswahl der Wunder ist kuratiert, ihre Kennzahlen stammen aus Wikidata.</p>
       ${s.map(x => `<section id="src-${x.id}"><h3>${esc(x.title)}</h3>
@@ -79,8 +79,8 @@ export const modals = {
     </div>`);
   },
 
-  yieldReport(app, k) {
-    const r = app.region, kr = app.kreise;
+  yieldReport(data, k) {
+    const r = data.region, kr = data.kreise;
     const defs = {
       pop: { t: "Einwohner", v: x => x.population, f: fmtInt, d: "Einwohner am 31.12.2024 auf Basis des Zensus 2022.", c: "var(--y-pop)", cities: c => c.population },
       food: { t: "Nahrung", v: x => x.workers_by_sector?.A, f: fmtInt, d: "Erwerbstätige in Land- und Forstwirtschaft, Fischerei (Arbeitsort, VGR der Länder). Die Region ernährt sich längst nicht mehr selbst: nur gut ein halbes Prozent arbeitet hier.", c: "var(--y-food)" },
@@ -92,7 +92,7 @@ export const modals = {
     };
     const d = defs[k] ?? defs.pop;
     const vals = kr.map(x => d.v(x) ?? 0), max = Math.max(...vals);
-    const top = d.cities ? [...app.cities].sort((a, b) => d.cities(b) - d.cities(a)).slice(0, 10) : null;
+    const top = d.cities ? [...data.cities].sort((a, b) => d.cities(b) - d.cities(a)).slice(0, 10) : null;
     open(head("Ertragsbericht", esc(d.t), `Region Stuttgart: ${d.f(d.v(r))}`) + `<div class="panel-body">
       <p>${esc(d.d)}</p>
       <section><h3>Nach Kreisen</h3><div class="bars">${kr.map((x, i) => bar(x.name, vals[i], max, d.f(vals[i]), KREIS_COLORS[i])).join("")}</div></section>
@@ -101,27 +101,27 @@ export const modals = {
     </div>`);
   },
 
-  advisors(app) {
-    const adv = advise(app);
+  advisors(data, { onCity } = {}) {
+    const adv = advise(data);
     open(head("Berater", "Der Rat der Region", "Sechs Stimmen, jede stützt sich auf die Daten dieser Karte") + `<div class="panel-body"><div class="advisor-grid">${adv.map(a => `
       <article class="advisor" style="--c:${a.c}"><header><div class="portrait">${a.ic}</div><div><h4>${esc(a.n)}</h4><div class="role">${esc(a.role)}</div></div></header>
       <blockquote>${esc(a.quote)}</blockquote><ul>${a.facts.map(f => `<li>${f}</li>`).join("")}</ul></article>`).join("")}</div></div>`,
-      m => m.querySelectorAll("[data-city]").forEach(b => b.onclick = () => { modals.close(); app.openCity(app.byId.get(b.dataset.city)); }));
+      m => m.querySelectorAll("[data-city]").forEach(b => b.onclick = () => { modals.close(); onCity?.(b.dataset.city); }));
   },
 };
 
 const cityBtn = c => `<button class="linkish" data-city="${c.id}">${esc(c.name)}</button>`;
 
-function advise(app) {
-  const r = app.region, cs = app.cities, kr = app.kreise;
+function advise(data) {
+  const r = data.region, cs = data.cities, kr = data.kreise;
   const byJobs = [...cs].sort((a, b) => b.emp_work - a.emp_work);
   const sect = r.workers_by_sector, ind = sect.C / r.workers;
-  const sci = (app.wonders?.wonders ?? []).filter(w => w.kind === "science" && w.metrics?.students).sort((a, b) => b.metrics.students.value - a.metrics.students.value);
-  const comp = (app.wonders?.wonders ?? []).filter(w => w.kind === "company" && w.metrics?.employees).sort((a, b) => b.metrics.employees.value - a.metrics.employees.value);
+  const sci = (data.wonders?.wonders ?? []).filter(w => w.kind === "science" && w.metrics?.students).sort((a, b) => b.metrics.students.value - a.metrics.students.value);
+  const comp = (data.wonders?.wonders ?? []).filter(w => w.kind === "company" && w.metrics?.employees).sort((a, b) => b.metrics.employees.value - a.metrics.employees.value);
   const greens = [...cs].sort((a, b) => b.vote.gruene - a.vote.gruene)[0], afd = [...cs].sort((a, b) => b.vote.afd - a.vote.afd)[0];
   const richest = [...kr].sort((a, b) => b.income_per_capita - a.income_per_capita)[0];
   // Sätze der Erweiterungen, {city} wird zum Link auf die Gemeinde
-  const extFacts = who => app.registry.facts(who).map(f => f.city ? f.text.split("{city}").map(esc).join(cityBtn(app.byId.get(f.city))) : esc(f.text));
+  const extFacts = who => data.registry.facts(who).map(f => f.city ? f.text.split("{city}").map(esc).join(cityBtn(data.byId.get(f.city))) : esc(f.text));
   return [
     { n: "Kämmerin", role: "Wirtschaft und Finanzen", ic: icon("gold"), c: "var(--y-gold)",
       quote: `Unsere Schatzkammer ist die Werkbank: ${fmtPct(ind, 0)} aller Erwerbstätigen arbeiten im Verarbeitenden Gewerbe.`,
@@ -130,7 +130,7 @@ function advise(app) {
         comp.length ? `Größter Konzern mit Sitz hier: ${esc(comp[0].name)}, ${fmtShort(comp[0].metrics.employees.value)} Beschäftigte weltweit.` : "",
         `Höchstes verfügbares Einkommen: ${esc(richest.name)} mit ${fmtInt(richest.income_per_capita)} € je Einwohner.`].filter(Boolean) },
     { n: "Verkehrsminister", role: "Straßen, Schienen, Pendler", ic: icon("train"), c: "#5aa9e6",
-      quote: app.registry.quote("verkehr") ?? "Die Region lebt vom Pendeln.", facts: extFacts("verkehr") },
+      quote: data.registry.quote("verkehr") ?? "Die Region lebt vom Pendeln.", facts: extFacts("verkehr") },
     { n: "Landwirtin", role: "Felder, Wald, Wein", ic: icon("food"), c: "var(--y-food)",
       quote: `Nur ${fmtInt(sect.A)} Menschen arbeiten noch in der Landwirtschaft, aber unser Wein und unsere Streuobstwiesen prägen das Land.`,
       facts: extFacts("landwirtschaft") },
@@ -142,7 +142,7 @@ function advise(app) {
         ...extFacts("wirtschaftsfoerderung")].filter(Boolean) },
     { n: "Rektor", role: "Wissenschaft", ic: icon("sci"), c: "var(--y-sci)",
       quote: sci.length ? `Mit ${fmtShort(sci[0].metrics.students.value)} Studierenden ist die ${sci[0].name} unser größter Campus.` : "Forschung ist unser Rohstoff.",
-      facts: [`${(app.wonders?.wonders ?? []).filter(w => w.kind === "science").length} Hochschulen und Forschungsinstitute als Wunder verzeichnet.`,
+      facts: [`${(data.wonders?.wonders ?? []).filter(w => w.kind === "science").length} Hochschulen und Forschungsinstitute als Wunder verzeichnet.`,
         ...sci.slice(1, 4).map(w => `${esc(w.name)}: ${fmtShort(w.metrics.students.value)} Studierende (${w.metrics.students.year}).`)] },
     { n: "Wahlleiter", role: "Bürger und Politik", ic: icon("hall"), c: "var(--red)",
       quote: `${fmtPct(r.turnout, 0)} der Wahlberechtigten gingen 2025 zur Bundestagswahl. Die CDU holte ${fmtPct(r.vote.cdu, 0)} der Zweitstimmen.`,

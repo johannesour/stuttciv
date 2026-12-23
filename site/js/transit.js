@@ -1,7 +1,7 @@
 // S-Bahn- und Stadtbahnnetz (VVS) im Netzplan-Stil: Linien auf gemeinsamen Gleisen laufen parallel
 // nebeneinander. Gezeichnet wird in Bildschirmkoordinaten über eine Projektionsfunktion, damit
 // derselbe Code für die flache Civ-Karte und die geneigte Sci-Fi-Projektion funktioniert.
-import { safeColor, esc } from "./format.js";
+import { safeColor } from "./format.js";
 
 export class Transit {
   constructor(data) {
@@ -94,8 +94,5 @@ export class Transit {
     return null;
   }
 
-  badges(stop) {
-    return stop.l.map(i => this.lines[i]).map(l => `<span class="line-badge" style="background:${l.colour}">${esc(l.ref)}</span>`).join("");
-  }
   linesOf(stop) { return stop.l.map(i => this.lines[i]); }
 }

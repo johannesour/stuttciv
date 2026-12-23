@@ -6,6 +6,9 @@ import { Grid } from "../../site/js/hex.js";
 import { Camera } from "../../site/js/camera.js";
 import { formatValue, rampColor } from "../../site/js/core/domain/lens.js";
 import { Transit } from "../../site/js/transit.js";
+import { describePlace, describeCell } from "../../site/js/core/domain/describe.js";
+import { tooltipHtml } from "../../site/js/ui/tooltip.js";
+import { legendHtml } from "../../site/js/ui/legend.js";
 import { ART, motifOf } from "../../site/js/sprites.js";
 
 test("esc maskiert alle HTML-Sonderzeichen", () => {
@@ -84,8 +87,9 @@ test("Transit: Farben und Linienbezeichnungen aus Daten werden entschärft", () 
     segments: [{ p: [0, 0, 10, 0, 20, 5], l: [0, 1] }], stops: [{ name: "Hbf", x: 0, y: 0, l: [0, 1], mode: "s" }],
   });
   assert.equal(t.lines[1].colour, "#888");
-  const html = t.badges(t.stops[0]);
-  assert.ok(!html.includes("<b>") && !html.includes("onclick"));
+  const html = tooltipHtml(describePlace({ kind: "stop", obj: t.stops[0], layer: { net: { lines: t.lines, modes: { s: "S-Bahn" } } } }, { byId: new Map() }));
+  assert.match(html, /S-Bahn.*S1/);
+  assert.ok(!html.includes("<b>U1") && !html.includes("onclick"));
   const pts = []; const ctx = { beginPath() {}, moveTo: (x, y) => pts.push([x, y]), lineTo: (x, y) => pts.push([x, y]) };
   t.path(ctx, [0, 0, 10, 0], 2);
   assert.deepEqual(pts.map(p => p.map(v => Math.round(v * 1000) / 1000)), [[0, 2], [10, 2]]);
@@ -93,7 +97,18 @@ test("Transit: Farben und Linienbezeichnungen aus Daten werden entschärft", () 
 
 test("Sprites: jedes Motiv aus motifOf existiert in ART", () => {
   const cases = [["wonder", { short: "?", kind: "museum" }], ["site", { sprite: "maker" }],
-    ["site", { sprite: "barracks" }], ["site", { sprite: "gibtsnicht" }], ["airport", {}], ["port", {}],
+    ["site", { sprite: "barracks" }], ["site", { sprite: "gibtsnicht" }], ["site", { sprite: "airport" }], ["site", { sprite: "port" }],
     ["unbekannt", {}]];
   for (const [k, it] of cases) assert.ok(ART[motifOf(k, it)], `${k} → ${motifOf(k, it)}`);
+});
+
+test("Tooltip und Legende: maskieren Texte und Farben, leere Werte ohne zweite Spalte", () => {
+  const html = tooltipHtml({ title: "<i>", rows: [["A", "<u>", 'x" onclick="evil()'], ["B", null], ["C", ""]] });
+  assert.ok(!/<i>|<u>|onclick/.test(html));
+  assert.equal(html.match(/<span/g).length, 4);
+  const cat = legendHtml({ name: "N", format: "cat", values: [0, null, 0], categories: ["<x>", "leer"], ramp: ["#112233", "#445566"], description: "D" }, { note: "Hinweis." });
+  assert.ok(cat.includes("&lt;x&gt;") && !cat.includes("leer") && cat.includes("Hinweis. D"));
+  assert.equal(legendHtml({ name: "N", domain: [0, 10], ramp: ["#000000", "#ffffff"], description: "" }).match(/<span>/g).length, 3);
+  const world = { gem: [-1], base: [0], feat: [0], rel: [0], elev: [300], tables: { base: ["Wasser"], feat: [""], rel: [""] } };
+  assert.deepEqual(describeCell(0, { world, cities: [], kreise: [] }), { title: "Außerhalb der Region", rows: [["Gelände", "Wasser"], ["Höhe", "300 m ü. NHN"]] });
 });

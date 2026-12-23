@@ -1,9 +1,13 @@
 // Sci-Fi-Look: Holo-Leitstand. Hex-Prismen in Schrägansicht, Scan-Modi (alle Linsen), Signaturen, Transitströme, Dossiers.
 // Eigener Renderer mit eigener DOM-Ebene (#scifi); läuft nur, solange der Look aktiv ist.
 import { formatValue, valueAt, normalize, isDiverging, rankOf, ensureValues } from "./core/domain/lens.js";
-import { search } from "./core/domain/search.js";
 import { searchPool } from "./core/domain/places.js";
 import { wonderFacts } from "./core/domain/wonder.js";
+import { describeCell, describePlace } from "./core/domain/describe.js";
+import { Tooltip } from "./ui/tooltip.js";
+import { Sheet } from "./ui/sheet.js";
+import { SearchBox } from "./ui/searchbox.js";
+import { legendHtml, scaleHtml } from "./ui/legend.js";
 import { Grid } from "./hex.js";
 import { icon } from "./icons.js";
 import { sprite, drawSprite, motifOf } from "./sprites.js";
@@ -47,8 +51,8 @@ const TEMPLATE = `
   <div class="sf-strip">
     <button type="button" class="id" data-open="region" title="Regionsdossier öffnen"><b>SEKTOR 0711</b><span>REGION STUTTGART · 6 SEKTOREN</span></button>
     <button type="button" class="res" data-y="pop" title="Ertragsbericht Einwohner"><span class="lbl">Population</span><span class="v" data-r="pop">–</span></button>
-    <button type="button" class="res amber" data-scan="tradetax" title="Scan: Gewerbesteuer je Einwohner"><span class="lbl">Credits · Gewerbesteuer</span><span class="v" data-r="crd">–</span></button>
-    <button type="button" class="res" data-scan="solarpower" title="Scan: Solarleistung je Einwohner"><span class="lbl">Energie · Solar</span><span class="v" data-r="nrg">–</span></button>
+    <button type="button" class="res amber" data-lens="tradetax" title="Scan: Gewerbesteuer je Einwohner"><span class="lbl">Credits · Gewerbesteuer</span><span class="v" data-r="crd">–</span></button>
+    <button type="button" class="res" data-lens="solarpower" title="Scan: Solarleistung je Einwohner"><span class="lbl">Energie · Solar</span><span class="v" data-r="nrg">–</span></button>
     <button type="button" class="res" data-y="prod" title="Ertragsbericht Produktion"><span class="lbl">Fabrikation · Industriejobs</span><span class="v" data-r="ind">–</span></button>
     <button type="button" class="res" data-y="sci" title="Ertragsbericht Wissenschaft"><span class="lbl">Forschung · Studierende</span><span class="v" data-r="sci">–</span></button>
     <button type="button" class="res" data-y="gold" title="Ertragsbericht BIP"><span class="lbl">Output · BIP</span><span class="v" data-r="gdp">–</span></button>
@@ -99,7 +103,7 @@ export class SciFi {
     this.off = { c: document.createElement("canvas"), r: null, k: 0, dirty: true };
     this.sel = null; this.selKind = null; this.hover = -1; this.hoverSite = null; this.hoverStop = null; this.anim = null; this.fly = null;
     this.active = false; this.raf = 0; this.lastRender = 0; this.built = false;
-    this.store = hooks.store; this.layers = hooks.layers; this.registry = hooks.registry;
+    this.store = hooks.store; this.layers = hooks.layers; this.registry = data.registry;
     this.nets = new Map(this.layers.ext.filter(l => l.net).map(l => [l.id, { layer: l, net: new Transit(l.net) }]));
     // Einbahnstraße: Bedienung ändert nur den Store, gezeichnet wird, was der Store meldet
     this.store.subscribe((st, { changed }) => {
@@ -116,7 +120,7 @@ export class SciFi {
     this.root.innerHTML = TEMPLATE;
     this.cvs = this.q(".sf-map"); this.ctx = this.cvs.getContext("2d");
     this.grid = new Grid(this.W.grid);
-    this.cityById = new Map(this.cities.map(c => [c.id, c]));
+    this.cityById = this.d.byId;
     this.citiesByPop = [...this.cities].sort((a, b) => b.population - a.population);
     this.H = this.heightsFor("topo");
     this.buildSites();
@@ -492,14 +496,14 @@ export class SciFi {
     const el = this.q(".sf-catalog"), open = force ?? el.hidden;
     if (!open) { el.hidden = true; return; }
     const groups = this.lensData?.groups || [];
-    el.innerHTML = `<div class="cat-head"><b>Alle Scans</b><span>${this.L.length} Kennzahlen aus offenen Daten</span><button type="button" class="x" aria-label="Schließen">✕</button></div>
+    el.innerHTML = `<div class="cat-head"><b>Alle Scans</b><span>${this.L.length} Kennzahlen aus offenen Daten</span><button type="button" class="close" aria-label="Schließen">✕</button></div>
       <div class="cat-body">${groups.map(g => {
         const ls = this.L.filter(l => l.group === g.id); if (!ls.length) return "";
         return `<section><h3>${esc(g.name)}</h3>${ls.map(l => `<button type="button" data-l="${l.id}" aria-pressed="${l.id === this.mode}"><span>${esc(l.name)}</span><small>${l.level === "hex" ? "HEX" : l.format === "cat" ? "KAT" : ""}</small></button>`).join("")}</section>`;
       }).join("")}</div>`;
     el.hidden = false;
     el.onclick = e => {
-      if (e.target.closest(".x")) return this.toggleCatalog(false);
+      if (e.target.closest(".close")) return this.toggleCatalog(false);
       const b = e.target.closest("[data-l]"); if (!b) return;
       this.toggleCatalog(false); this.setMode(b.dataset.l);
     };
@@ -527,35 +531,23 @@ export class SciFi {
     this.setLegend(); if (this.selKind === "city") this.showDossier(this.sel);
   }
   setLegend() {
-    const el = this.q(".sf-legend");
-    if (this.mode === "topo") {
-      el.innerHTML = `<div class="lbl">Höhe über NHN</div><div class="bar" style="background:linear-gradient(90deg,#061e2c,#0a3e4a,#127078,#3cbec4,#aaf5fa)"></div><div class="ends"><span>200 m</span><span>820 m</span></div>
-        <p>Säulenhöhe = Gelände. Goldene Lichter = bebaute Fläche. Cyan = Regionsgrenze, Gold = Sektorgrenzen (Kreise).</p>`;
+    const el = this.q(".sf-legend"), l = this.lens;
+    if (!l) {
+      el.innerHTML = scaleHtml("Höhe über NHN", ["#061e2c", "#0a3e4a", "#127078", "#3cbec4", "#aaf5fa"], ["200 m", "820 m"],
+        "Säulenhöhe = Gelände. Goldene Lichter = bebaute Fläche. Cyan = Regionsgrenze, Gold = Sektorgrenzen (Kreise).");
       return;
     }
-    const l = this.lens, src = this.d.sources?.find?.(s => s.id === l.source);
-    let scale;
-    if (l.format === "cat") {
-      const present = new Set(l.values.filter(v => v != null));
-      scale = `<div class="cats">${l.categories.map((c, i) => present.has(i) ? `<span><i style="background:${l.ramp[i]}"></i>${esc(c)}</span>` : "").join("")}</div>`;
-    } else {
-      const stops = isDiverging(l) ? DIV : RAMP;
-      scale = `<div class="bar" style="background:linear-gradient(90deg,${stops.join(",")})"></div><div class="ends"><span>${formatValue(l, l.domain[0])}</span><span>${formatValue(l, l.domain[1])}</span></div>`;
-    }
-    const how = l.format === "cat" ? "Farbe = Kategorie." : isDiverging(l) ? "Säulenhöhe = Abstand von null, Farbe = Richtung." : "Säulenhöhe und Farbe = Messwert.";
-    el.innerHTML = `<div class="lbl">${esc(l.name)}${l.unit ? " · " + esc(l.unit) : ""}</div>${scale}
-      <p>${how} ${esc(l.description || "")}${src ? `<br><span class="src">Quelle: ${credit(src)}</span>` : ""}</p>`;
+    const note = l.format === "cat" ? "Farbe = Kategorie." : isDiverging(l) ? "Säulenhöhe = Abstand von null, Farbe = Richtung." : "Säulenhöhe und Farbe = Messwert.";
+    el.innerHTML = legendHtml(l, { ramp: isDiverging(l) ? DIV : RAMP, note, source: this.d.sources?.find(s => s.id === l.source) });
   }
 
   // ── Dossiers ───────────────────────────────────────
   openDossier(html, kind, obj) {
-    const el = this.q(".sf-dossier");
-    el.innerHTML = `<button type="button" class="x" aria-label="Dossier schließen">✕</button>${html}`;
-    el.hidden = false; el.scrollTop = 0;
+    this.sheet.show(`<button type="button" class="close" aria-label="Dossier schließen">✕</button>${html}`);
     this.sel = obj; this.selKind = kind;
     this.q(".sf-hint").hidden = true;
   }
-  closeDossier() { const el = this.q(".sf-dossier"); el.hidden = true; el.innerHTML = ""; this.sel = null; this.selKind = null; }
+  closeDossier() { this.sheet.hide(); this.sel = null; this.selKind = null; }
   sectorName(k) { return this.kreise[k]?.name || this.W.kreise?.[k]?.name || ""; }
   showDossier(c) {
     if (!c) return;
@@ -563,11 +555,11 @@ export class SciFi {
     const gauges = ["density", "taxpower", "income", "solarpower", "industry", "jobs", "growth"].map(id => {
       const l = this.byLens.get(id); if (!l || !l.values) return "";
       const v = l.values[i], t = normalize(l, v), rk = rankOf(l.values, v)?.r;
-      return `<button type="button" class="gauge" data-scan="${id}" title="Als Scan anzeigen"><span class="t">${esc(l.name)}</span><span class="n">${formatValue(l, v)}</span><span class="track"><i style="width:${(t ?? 0) * 100}%"></i></span><span class="rk">${rk ? `RANG ${rk} / ${this.cities.length}` : "KEINE DATEN"}</span></button>`;
+      return `<button type="button" class="gauge" data-lens="${id}" title="Als Scan anzeigen"><span class="t">${esc(l.name)}</span><span class="n">${formatValue(l, v)}</span><span class="track"><i style="width:${(t ?? 0) * 100}%"></i></span><span class="rk">${rk ? `RANG ${rk} / ${this.cities.length}` : "KEINE DATEN"}</span></button>`;
     }).join("");
     const ts = c.trade_tax_series, vals = ts?.values || [], mx = Math.max(...vals, 1), step = 272 / Math.max(1, vals.length - 1);
     const pts = vals.map((v, j) => `${4 + j * step},${54 - v / mx * 48}`).join(" ");
-    const m = c.mayor, bal = c.commute_balance ?? 0;
+    const m = c.mayor, bal = c.commute_balance;
     const win = this.byLens.get("winner"), wv = win?.values?.[i];
     const votes = PARTIES.map(([id, name, col]) => [name, this.byLens.get(id)?.values?.[i], col]).filter(x => x[1] != null).sort((a, b) => b[1] - a[1]);
     const vmax = Math.max(...votes.map(v => v[1]), .01);
@@ -576,9 +568,9 @@ export class SciFi {
     const badges = this.registry.badges("city", c), ext = this.registry.sections("city", c, { look: "scifi" });
     const extSrc = (this.d.sources ?? []).filter(s => badges.some(b => b.source === s.id) || ext.some(x => x.sources?.includes(s.id)));
     this.openDossier(`<div class="class">${c.capital ? "NEXUS · HAUPTKOLONIE" : c.population > 40000 ? "KOLONIE KLASSE I" : c.population > 12000 ? "KOLONIE KLASSE II" : "AUSSENPOSTEN"}</div>
-      <h1>${esc(c.name)}</h1><div class="sub"><button type="button" class="lnk" data-sector="${c.kreis}">SEKTOR ${esc(kreis.toUpperCase())}</button> · AGS ${c.id}</div>
+      <h1>${esc(c.name)}</h1><div class="sub"><button type="button" class="lnk" data-kreis="${c.kreis}">SEKTOR ${esc(kreis.toUpperCase())}</button> · AGS ${c.id}</div>
       <div class="big"><div><span class="lbl">Population</span><b>${N0(c.population)}</b></div><div><span class="lbl">Rang</span><b>${c.rank_pop ?? "–"} / ${this.cities.length}</b></div>
-        <div><span class="lbl">Arbeitsplätze</span><b>${N0(c.emp_work ?? 0)}</b></div><div><span class="lbl">Transitsaldo</span><b style="color:${bal >= 0 ? "#3ef0ff" : "#ff3b4a"}">${bal > 0 ? "+" : ""}${N0(bal)}</b></div></div>
+        <div><span class="lbl">Arbeitsplätze</span><b>${c.emp_work == null ? "k. A." : N0(c.emp_work)}</b></div><div><span class="lbl">Transitsaldo</span><b style="color:${bal >= 0 ? "#3ef0ff" : "#ff3b4a"}">${bal == null ? "k. A." : (bal > 0 ? "+" : "") + N0(bal)}</b></div></div>
       <div class="acts"><button type="button" data-act="civ">Im Civ-Look öffnen ▸</button><button type="button" data-act="share">Teilen</button></div>
       <h3>Kommandantur</h3>
       <div class="cmd"><span>${esc(m?.title || "Bürgermeister")}</span><span>${m ? (m.vacant ? "vakant" : `${esc(m.name)}${m.party ? " · " + esc(m.party) : ""}`) : "unbekannt"}</span></div>
@@ -645,7 +637,7 @@ export class SciFi {
     this.openDossier(`<div class="class">REGION · VERBAND REGION STUTTGART</div><h1>Sektor 0711</h1><div class="sub">${this.cities.length} KOLONIEN · ${this.kreise.length} SEKTOREN</div>
       <div class="big"><div><span class="lbl">Population</span><b>${N0(R.population)}</b></div><div><span class="lbl">BIP</span><b>${R.gdp ? N1(R.gdp / 1e9) + " Mrd." : "–"}</b></div>
         <div><span class="lbl">Studierende</span><b>${R.students ? N0(R.students) : "–"}</b></div><div><span class="lbl">Solar</span><b>${R.energy?.solar_kw ? N2(R.energy.solar_kw / 1e6) + " GW" : "–"}</b></div></div>
-      <h3>Sektoren</h3><div class="sites">${this.kreise.map((k, i) => `<button type="button" data-sector="${i}"><i></i>${esc(k.name)}<small>${N0(k.population)}</small></button>`).join("")}</div>
+      <h3>Sektoren</h3><div class="sites">${this.kreise.map((k, i) => `<button type="button" data-kreis="${i}"><i></i>${esc(k.name)}<small>${N0(k.population)}</small></button>`).join("")}</div>
       <h3>Größte Kolonien</h3><div class="sites">${this.citiesByPop.slice(0, 8).map(c => `<button type="button" data-city="${c.id}"><i></i>${esc(c.name)}<small>${N0(c.population)}</small></button>`).join("")}</div>`, "region", R);
   }
   ticker() {
@@ -663,23 +655,8 @@ export class SciFi {
   }
 
   // ── Suche ──────────────────────────────────────────
-  openSearch() {
-    const box = this.q(".sf-search"), inp = box.querySelector("input"), ul = box.querySelector("ul");
-    box.hidden = false; inp.value = ""; ul.innerHTML = ""; inp.focus();
-    this.searchItems = []; this.searchIdx = 0;
-  }
+  openSearch() { this.q(".sf-search").hidden = false; const inp = this.q(".sf-search input"); inp.value = ""; inp.focus(); }
   closeSearch() { const b = this.q(".sf-search"); if (b) b.hidden = true; }
-  runSearch() {
-    const box = this.q(".sf-search"), q = box.querySelector("input").value.trim(), ul = box.querySelector("ul");
-    if (!q) { this.searchItems = []; ul.innerHTML = ""; return; }
-    this.searchItems = search(this.pool ??= searchPool({ ...this.d, kreise: this.kreise }, this.layers), q, 8);
-    this.searchIdx = 0; this.renderSearch();
-  }
-  renderSearch() {
-    const ul = this.q(".sf-search ul");
-    ul.innerHTML = this.searchItems.length ? this.searchItems.map((it, i) => `<li role="option" aria-selected="${i === this.searchIdx}" data-i="${i}"><span>${esc(it.label)}</span><small>${esc(this.hitSub(it))}</small></li>`).join("") : `<li class="none">KEIN TREFFER</li>`;
-  }
-  pickSearch(i) { const it = this.searchItems[i]; if (!it) return; this.closeSearch(); this.openHit(it); }
   hitSub(it) { return it.type === "city" ? `KOLONIE · ${N0(it.ref.population)}` : it.type === "kreis" ? "SEKTOR" : it.sub.toUpperCase(); }
   openHit(it) {
     if (it.layer) this.layers.show(it.layer);
@@ -693,24 +670,27 @@ export class SciFi {
 
   // ── Tooltip ────────────────────────────────────────
   showTip(sx, sy) {
-    const tip = this.q(".sf-tip"), W = this.W;
-    let html = "";
-    if (this.hoverSite) html = `<b>${esc(this.hoverSite.name)}</b><span>${esc(this.hoverSite.sub || "")}</span>`;
-    else if (this.hoverStop) html = `<b>${esc(this.hoverStop.stop.name)}</b><span>${esc(this.hoverStop.layer.net.modes[this.hoverStop.stop.mode].toUpperCase())}</span><div class="badges">${this.nets.get(this.hoverStop.layer.id).net.badges(this.hoverStop.stop)}</div>`;
-    else if (this.hover >= 0 && W.owner[this.hover] >= 0) {
-      const c = this.cities[W.gem[this.hover]];
-      html = `<b>${esc(c?.name || "–")}</b><span>${this.lens ? `${esc(this.lens.name)}: ${formatValue(this.lens, this.val(this.lens, this.hover))}` : `${N0(c?.population ?? 0)} Einwohner · ${N0(W.elev[this.hover])} m`}</span>`;
-    }
-    if (!html) return this.hideTip();
-    tip.innerHTML = html; tip.hidden = false;
-    const r = tip.getBoundingClientRect();
-    tip.style.left = Math.min(sx + 16, this.vw - r.width - 8) + "px"; tip.style.top = Math.min(sy + 18, this.vh - r.height - 44) + "px";
+    const place = this.hoverSite ? { kind: this.hoverSite.kind, obj: this.hoverSite.ref } : this.hoverStop ? { kind: "stop", obj: this.hoverStop.stop, layer: this.hoverStop.layer } : null;
+    if (place) this.tip.show(describePlace(place, this.d), sx, sy);
+    else if (this.hover >= 0 && this.W.owner[this.hover] >= 0) this.tip.show(describeCell(this.hover, this.d, this.lens), sx, sy);
+    else this.hideTip();
   }
-  hideTip() { const t = this.q(".sf-tip"); if (t) t.hidden = true; }
+  hideTip() { this.tip?.hide(); }
 
   // ── Eingabe ────────────────────────────────────────
   bindUi() {
     const root = this.root, h = this.hooks;
+    this.tip = new Tooltip(this.q(".sf-tip"), { bottom: 44 });
+    const go = {
+      kreis: k => k !== "" && this.select({ kind: "kreis", id: +k }), lens: id => this.setMode(id),
+      city: id => { const c = this.cityById.get(id); if (c) this.focusCity(c); }, site: i => this.focusSite(this.sites[+i]),
+      act: a => a === "civ" ? h.toCiv() : h.share(),
+    };
+    this.sheet = new Sheet(this.q(".sf-dossier"), { onClose: () => this.select(null), actions: go });
+    new SearchBox(this.q(".sf-search input"), this.q(".sf-search ul"), {
+      pool: () => this.pool ??= searchPool(this.d, this.layers), limit: 8, sub: it => this.hitSub(it), none: "KEIN TREFFER",
+      onPick: it => this.openHit(it), onClose: () => this.closeSearch(),
+    });
     // Ressourcenleiste: Mausrad scrollt quer, Verlauf zeigt an, dass rechts/links noch mehr kommt
     const strip = root.querySelector(".sf-strip");
     if (strip) {
@@ -720,35 +700,19 @@ export class SciFi {
     }
     root.addEventListener("click", e => {
       const t = e.target;
-      const b = t.closest("button, a"); if (!b || !root.contains(b)) return;
-      if (b.matches(".sf-dossier .x")) return this.select(null);
+      const b = t.closest("button, a"); if (!b || b.closest(".sf-dossier")) return;   // das Dossier verteilt seine Klicks selbst
       if (b.dataset.tool) {
         const k = b.dataset.tool;
         if (k === "search") return this.openSearch();
-        if (k === "advisors") return h.modals?.advisors(h.app);
-        if (k === "share") return h.share?.();
-        if (k === "help") return h.modals?.help(h.app);
-        if (k === "sources") return h.modals?.sources(h.app);
+        if (k === "advisors") return h.modals.advisors();
+        if (k === "share") return h.share();
+        if (k === "help") return h.modals.help();
+        if (k === "sources") return h.modals.sources();
       }
       if (b.dataset.open === "region") return this.select({ kind: "region", id: null });
-      if (b.dataset.y) return h.modals?.yieldReport(h.app, b.dataset.y);
-      if (b.dataset.scan) return this.setMode(b.dataset.scan);
-      if (b.dataset.sector != null && b.dataset.sector !== "") return this.select({ kind: "kreis", id: +b.dataset.sector });
-      if (b.dataset.city) { const c = this.cityById.get(b.dataset.city); if (c) this.focusCity(c); return; }
-      if (b.dataset.site) return this.focusSite(this.sites[+b.dataset.site]);
-      if (b.dataset.act === "civ") return h.toCiv?.();
-      if (b.dataset.act === "share") return h.share?.();
+      if (b.dataset.y) return h.modals.yieldReport(b.dataset.y);
+      if (b.dataset.lens) return go.lens(b.dataset.lens);
     });
-    const box = this.q(".sf-search"), inp = box.querySelector("input");
-    inp.addEventListener("input", () => this.runSearch());
-    inp.addEventListener("keydown", e => {
-      if (e.key === "ArrowDown") { this.searchIdx = Math.min(this.searchItems.length - 1, this.searchIdx + 1); this.renderSearch(); e.preventDefault(); }
-      if (e.key === "ArrowUp") { this.searchIdx = Math.max(0, this.searchIdx - 1); this.renderSearch(); e.preventDefault(); }
-      if (e.key === "Enter") this.pickSearch(this.searchIdx);
-    });
-    box.querySelector("ul").addEventListener("pointerdown", e => { const li = e.target.closest("li[data-i]"); if (li) { e.preventDefault(); this.pickSearch(+li.dataset.i); } });
-    // Verzögert, damit Klicks in der Liste ankommen. Wurde die Suche inzwischen neu geöffnet, bleibt sie offen.
-    inp.addEventListener("blur", () => setTimeout(() => { if (document.activeElement !== inp) this.closeSearch(); }, 150));
   }
   bindInput() {
     const cvs = this.cvs, cam = this.cam, pts = new Map();
@@ -793,7 +757,7 @@ export class SciFi {
     cvs.addEventListener("dblclick", e => { const [px, py] = this.toProj(e.clientX, e.clientY); this.flyTo(px, py, Math.min(3, cam.z * 2)); });
     addEventListener("keydown", e => {
       if (!this.active || document.getElementById("welcome")?.hidden === false) return;
-      if (document.getElementById("modal")?.hidden === false) { if (e.key === "Escape") this.hooks.modals?.close(); return; }
+      if (document.getElementById("modal")?.hidden === false) { if (e.key === "Escape") this.hooks.modals.close(); return; }
       if (e.key === "Escape") {
         if (!this.q(".sf-search").hidden) return this.closeSearch();
         if (!this.q(".sf-catalog").hidden) return this.toggleCatalog(false);
