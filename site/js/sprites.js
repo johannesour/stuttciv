@@ -394,12 +394,9 @@ const BY_SHORT = {
   "Bosch": "hq", "Mercedes-Benz": "hq", "Porsche": "hq", "Daimler Truck": "hq", "LBBW": "hq", "W&W": "hq", "Breuninger": "hq", "Vector": "hq",
 };
 const BY_KIND = { landmark: "palace", museum: "museum", leisure: "garden", natural: "mountain", science: "university", company: "factory" };
-const BY_RES = { thermal: "powerplant", hydro: "hydro", solar: "solar", mastr_solar: "solar", quarry: "quarry", mineral: "spring", wine: "vineyard",
-  orchard: "orchard", mastr_wind: "wind", mastr_bio: "biogas", mastr_storage: "battery" };
 
 export function motifOf(kind, it) {
   if (kind === "wonder") return BY_SHORT[it.short] || BY_KIND[it.kind] || "museum";
-  if (kind === "resource") return BY_RES[it.type] || "factory";
   if (kind === "site") return ART[it.sprite] ? it.sprite : "museum";   // Orte aus Erweiterungen
   if (kind === "airport") return "airport";
   if (kind === "port") return "port";

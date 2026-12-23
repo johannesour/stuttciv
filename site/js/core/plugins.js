@@ -9,25 +9,26 @@
 //
 // api.badge(panel, obj => Badge | null)      Kennzeichen am Kopf eines Panels, bei "wonder" eine Zeile in Tooltip (Civ) und Dossier (Sci-Fi)
 //   Badge:   { name, label, title?, source? }
-// api.section(panel, { tab, build: obj => Section | null })
-//   Section: { title, note?, items: [{ label, share, color } | { text }], sources?: [Quellen-IDs] }
-//   share ist ein Anteil 0…1.
-// api.fact(advisor, text)                    Satz für eine Figur im Berater-Dialog
-// api.layer({ id, label, icon, hint, on, minZoom?, labelZoom?, score?, sites: [Site] })      zuschaltbare Ebene mit Orten
-//   icon: Name aus icons.js (Civ), hint: Unterzeile des Schalters (Sci-Fi), on: beim Start sichtbar?,
+// api.section(panel, { tab, look?, build: obj => Section | null })      look: "civ" oder "scifi", wenn nur eine Ansicht ihn zeigen soll
+//   Section: { title, note?, items: [{ label, share, color } | { text } | { tag }], sources?: [Quellen-IDs] }
+//   share ist ein Anteil 0…1, tag ein kurzes Schildchen.
+// api.fact(advisor, text, { city }?)         Satz für eine Figur im Berater-Dialog, {city} im Text wird zum Link auf die Gemeinde
+// api.layer({ id, label, icon, hint, on, minZoom?, labelZoom?, score?, search?, sites: [Site] })      zuschaltbare Ebene mit Orten
+//   icon: Name aus icons.js (Civ), hint: Unterzeile des Schalters (Sci-Fi), on: beim Start sichtbar? (true oder { civ, scifi }),
 //   minZoom: ab welchem Zoom die Orte in Civ erscheinen (sonst 0.3), labelZoom: ab wann mit Namen (sonst 1.2),
-//   score: Rang in der Civ-Suche (sonst 3, Städte zählen mit ihrer Einwohnerzahl)
-//   Site:    { name, short?, x, y, city?, sub?, value?, tip?: [[Bezeichnung, Wert?]], rows?: [[Bezeichnung, Wert]], links?: [{ label, url }],
-//              sprite, flag?, size?: { civ, scifi }, color: { civ, scifi } }
-//   short beschriftet den Ort auf der Karte und im Sci-Fi-Dossier, size ist der Radius in Civ (sonst 8) und die Breite in Sci-Fi (sonst 30).
+//   score: Rang in der Civ-Suche (sonst 3, Städte zählen mit ihrer Einwohnerzahl), search: false hält die Orte aus der Suche heraus
+//   Site:    { name, short?, label?, x, y, city?, sub?, value?, tip?: [[Bezeichnung, Wert?]], rows?: [[Bezeichnung, Wert]], links?: [{ label, url }],
+//              sprite, flag?, size?: { civ, scifi }, minZoom?: { civ, scifi }, listed?, color: { civ, scifi } }
+//   short beschriftet den Ort auf der Karte und im Sci-Fi-Dossier, label nur auf der Civ-Karte. minZoom geht dem der Ebene vor.
+//   listed: im Sci-Fi-Dossier der Gemeinde aufführen. size ist der Radius in Civ (sonst 8) und die Breite in Sci-Fi (sonst 30).
 //   x/y sind Weltkoordinaten, city die Gemeinde-ID, sprite ein Motiv aus sprites.js, flag dort die Flagge ("us", "de", sonst neutral).
 //   Der Kern zeichnet die Orte, zeigt sub, value (sonst die Gemeinde) und tip im Tooltip, rows und links im Sci-Fi-Dossier
 //   und nimmt sie in die Suche auf. Verlinkt werden nur http(s)-Adressen.
 //
 // Beiträge sind reine Daten, kein HTML: Civ und Sci-Fi zeichnen sie im eigenen Stil und maskieren alle Texte.
-// Bisher gibt es die Panels "city" und "wonder" (nur Kennzeichen) und die Figur "wirtschaftsfoerderung". Fehlt eine Erweiterung oder wirft sie, läuft der Rest weiter.
+// Bisher gibt es die Panels "city" und "wonder" (nur Kennzeichen) und die Figuren "wirtschaftsfoerderung" und "landwirtschaft". Fehlt eine Erweiterung oder wirft sie, läuft der Rest weiter.
 
-const PANELS = { badge: ["city", "wonder"], section: ["city"] }, ADVISORS = ["wirtschaftsfoerderung"];
+const PANELS = { badge: ["city", "wonder"], section: ["city"] }, ADVISORS = ["wirtschaftsfoerderung", "landwirtschaft"];
 
 export function createRegistry() {
   const badges = [], sections = [], layers = [], facts = [], installed = [];
@@ -41,16 +42,17 @@ export function createRegistry() {
     };
     const api = Object.freeze({
       badge(panel, build) { check("badge", panel, build); own.badges.push({ id, panel, build }); },
-      section(panel, { tab, build }) { check("section", panel, build); own.sections.push({ id, panel, tab, build }); },
-      fact(advisor, text) {
+      section(panel, { tab, look, build }) { check("section", panel, build); own.sections.push({ id, panel, tab, look, build }); },
+      fact(advisor, text, { city = null } = {}) {
         if (!ADVISORS.includes(advisor)) throw new Error(`unbekannte Figur „${advisor}“`);
         if (typeof text !== "string" || !text) throw new Error("Text fehlt");
-        own.facts.push({ advisor, text });
+        if (text.includes("{city}") !== (city != null)) throw new Error("{city} im Text und city gehören zusammen");
+        own.facts.push({ advisor, text, city });
       },
       layer(l) {
         if (!l?.id || !l.label || !Array.isArray(l.sites)) throw new Error("Ebene braucht id, label und sites");
         if ([...layers, ...own.layers].some(x => x.id === l.id)) throw new Error(`Ebene „${l.id}“ doppelt vergeben`);
-        own.layers.push(Object.freeze({ ...l, on: !!l.on }));
+        own.layers.push(Object.freeze({ ...l, on: typeof l.on === "object" && l.on ? { civ: !!l.on.civ, scifi: !!l.on.scifi } : { civ: !!l.on, scifi: !!l.on } }));
       },
     });
     return { api, commit() { badges.push(...own.badges); sections.push(...own.sections); layers.push(...own.layers); facts.push(...own.facts); installed.push(id); } };
@@ -64,10 +66,10 @@ export function createRegistry() {
   return {
     installed, collect,
     layers: () => [...layers],
-    facts: advisor => facts.filter(f => f.advisor === advisor).map(f => f.text),
+    facts: advisor => facts.filter(f => f.advisor === advisor).map(({ text, city }) => ({ text, city })),
     badges: (panel, obj) => run(badges.filter(x => x.panel === panel), obj),
     // ohne tab: alle Abschnitte des Panels
-    sections: (panel, obj, tab) => run(sections.filter(x => x.panel === panel && (tab === undefined || x.tab === tab)), obj),
+    sections: (panel, obj, { tab, look } = {}) => run(sections.filter(x => x.panel === panel && (!tab || x.tab === tab) && (!look || !x.look || x.look === look)), obj),
   };
 }
 

@@ -43,7 +43,7 @@ export const modals = {
         <tr><td>Sektor</td><td>Landkreis bzw. Stadtkreis. Goldene Linien sind Kreisgrenzen, die cyanfarbene Linie die Regionsgrenze.</td></tr>
         <tr><td>Scan-Modus</td><td>Kennzahl, nach der Säulenhöhe und Farbe gesetzt werden. Tasten 1–8, „Alle Scans“ für alle Linsen.</td></tr>
         <tr><td>Transitströme</td><td>Pendlerströme ab 1.000 Personen am Tag, als wandernde Lichtpunkte.</td></tr>
-        <tr><td>Signaturen</td><td>${esc(["Wunder", "Ressourcen", "Verkehr", ...app.registry.layers().map(l => l.label)].join(", "))} als Rauten.</td></tr>
+        <tr><td>Signaturen</td><td>${esc(["Wunder", "Verkehr", ...app.registry.layers().map(l => l.label)].join(", "))} als Rauten.</td></tr>
         <tr><td>Credits</td><td>Gewerbesteuer. Klick auf einen Wert in der Kopfleiste öffnet den Ertragsbericht.</td></tr>
       </tbody></table>` : ""}
       <p>Stuttciv zeigt die Region Stuttgart wie ein Rundenstrategiespiel. Jedes Sechseck ist etwa 0,53 km² groß. Gelände, Wälder, Weinberge, Streuobst und Siedlungen stammen aus Satelliten- und OSM-Daten. Jede Zahl stammt aus einer amtlichen oder offenen Quelle.</p>
@@ -119,12 +119,12 @@ function advise(app) {
   const routes = app.commuters?.routes ?? [];
   const top = routes[0];
   const sect = r.workers_by_sector, ind = sect.C / r.workers;
-  const wine = (app.resources?.items ?? []).filter(i => i.type === "wine").sort((a, b) => b.value - a.value);
-  const orch = (app.resources?.items ?? []).filter(i => i.type === "orchard").sort((a, b) => b.value - a.value);
   const sci = (app.wonders?.wonders ?? []).filter(w => w.kind === "science" && w.metrics?.students).sort((a, b) => b.metrics.students.value - a.metrics.students.value);
   const comp = (app.wonders?.wonders ?? []).filter(w => w.kind === "company" && w.metrics?.employees).sort((a, b) => b.metrics.employees.value - a.metrics.employees.value);
   const greens = [...cs].sort((a, b) => b.vote.gruene - a.vote.gruene)[0], afd = [...cs].sort((a, b) => b.vote.afd - a.vote.afd)[0];
   const richest = [...kr].sort((a, b) => b.income_per_capita - a.income_per_capita)[0];
+  // Sätze der Erweiterungen, {city} wird zum Link auf die Gemeinde
+  const extFacts = who => app.registry.facts(who).map(f => f.city ? f.text.split("{city}").map(esc).join(cityBtn(app.byId.get(f.city))) : esc(f.text));
   const stations = app.infrastructure?.stations?.length ?? 0;
   return [
     { n: "Kämmerin", role: "Wirtschaft und Finanzen", ic: icon("gold"), c: "var(--y-gold)",
@@ -141,15 +141,13 @@ function advise(app) {
         `${stations} Bahnhöfe und Haltepunkte auf der Karte.`] },
     { n: "Landwirtin", role: "Felder, Wald, Wein", ic: icon("food"), c: "var(--y-food)",
       quote: `Nur ${fmtInt(sect.A)} Menschen arbeiten noch in der Landwirtschaft, aber unser Wein und unsere Streuobstwiesen prägen das Land.`,
-      facts: [wine.length ? `Größte Weinbaugemeinde: ${cityBtn(app.byId.get(wine[0].city))} mit ${fmtInt(wine[0].value)} ha Reben.` : "",
-        orch.length ? `Meiste Obstwiesen: ${cityBtn(app.byId.get(orch[0].city))} mit ${fmtInt(orch[0].value)} ha.` : "",
-        `${fmtInt(app.resources?.summary?.wine?.value)} ha Rebfläche und ${fmtInt(app.resources?.summary?.orchard?.value)} ha Streuobst in OSM erfasst.`].filter(Boolean) },
+      facts: extFacts("landwirtschaft") },
     { n: "Wirtschaftsförderin", role: "Gründungen und Standorte", ic: icon("jobs"), c: "var(--good)",
       quote: r.registrations ? `${fmtInt(r.registrations)} Gewerbeanmeldungen im letzten Jahr, aber auch ${fmtInt(r.insolvencies)} Unternehmensinsolvenzen. Wir müssen Gründer halten.` : "Gründungen sind unser Nachschub.",
       facts: [r.business_foundings ? `${fmtInt(r.business_foundings)} echte Betriebsgründungen in der Region.` : "",
         r.trade_tax_series ? `Gewerbesteuer der Region: ${fmtShort(r.trade_tax_series.values[0])} € (${r.trade_tax_series.years[0]}) auf ${fmtShort(r.trade_tax_series.values.at(-1))} € (${r.trade_tax_series.years.at(-1)}).` : "",
         (() => { const w = [...cs].filter(c => c.profile === "Werkbank").length; return `${w} Gemeinden sind Werkbank-Standorte mit Industrieschwerpunkt.`; })(),
-        ...app.registry.facts("wirtschaftsfoerderung").map(esc)].filter(Boolean) },
+        ...extFacts("wirtschaftsfoerderung")].filter(Boolean) },
     { n: "Rektor", role: "Wissenschaft", ic: icon("sci"), c: "var(--y-sci)",
       quote: sci.length ? `Mit ${fmtShort(sci[0].metrics.students.value)} Studierenden ist die ${sci[0].name} unser größter Campus.` : "Forschung ist unser Rohstoff.",
       facts: [`${(app.wonders?.wonders ?? []).filter(w => w.kind === "science").length} Hochschulen und Forschungsinstitute als Wunder verzeichnet.`,

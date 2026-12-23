@@ -8,6 +8,7 @@ import regionalplan from "../../site/js/features/regionalplan.js";
 import militaer from "../../site/js/features/militaer.js";
 import gruenderorte from "../../site/js/features/gruenderorte.js";
 import weltmarktfuehrer from "../../site/js/features/weltmarktfuehrer.js";
+import ressourcen from "../../site/js/features/ressourcen.js";
 import forschung from "../../site/js/features/forschung.js";
 import { wonderOfCompany } from "../../site/js/core/domain/dedupe.js";
 import { ART } from "../../site/js/sprites.js";
@@ -49,8 +50,8 @@ test("plugins: Beiträge nach Panel und Tab, null entfällt", async () => {
   }, ["d"])], { load: async n => n.toUpperCase() });
   assert.deepEqual(r.badges("city", { big: true }), [{ name: "N", label: "D" }]);
   assert.deepEqual(r.badges("city", {}), []);
-  assert.equal(r.sections("city", {}, "land").length, 1);
-  assert.equal(r.sections("city", {}, "work").length, 0);
+  assert.equal(r.sections("city", {}, { tab: "land" }).length, 1);
+  assert.equal(r.sections("city", {}, { tab: "work" }).length, 0);
   assert.equal(r.sections("city", {}).length, 1, "ohne Tab alle Abschnitte");
 });
 
@@ -73,7 +74,7 @@ test("plugins: defekte Erweiterungen stören die anderen nicht", () => quiet(asy
 test("plugins: Ebenen, doppelte und unvollständige werden abgelehnt", () => quiet(async ({ errors }) => {
   const layer = id => api => api.layer({ id, label: id, sites: [] });
   const r = await installPlugins([plugin("a", layer("x")), plugin("b", layer("x")), plugin("c", api => api.layer({ id: "y" })), plugin("d", layer("z"))], {});
-  assert.deepEqual(r.layers().map(l => [l.id, l.on]), [["x", false], ["z", false]]);
+  assert.deepEqual(r.layers().map(l => [l.id, l.on.civ, l.on.scifi]), [["x", false, false], ["z", false, false]]);
   assert.equal(errors.callCount(), 2);
 }));
 
@@ -93,7 +94,7 @@ test("militaer: Ebene aus den echten Daten, fehlende Angaben entfallen", async (
 
 test("plugins: Sätze für Berater nur für bekannte Figuren", () => quiet(async ({ errors }) => {
   const r = await installPlugins([plugin("a", api => api.fact("wirtschaftsfoerderung", "Satz")), plugin("b", api => api.fact("koch", "x")), plugin("c", api => api.fact("wirtschaftsfoerderung"))], {});
-  assert.deepEqual(r.facts("wirtschaftsfoerderung"), ["Satz"]);
+  assert.deepEqual(r.facts("wirtschaftsfoerderung"), [{ text: "Satz", city: null }]);
   assert.equal(errors.callCount(), 2);
 }));
 
@@ -101,14 +102,14 @@ test("gruenderorte: Ebene aus den echten Daten, Motiv je Art, Link nur wenn vorh
   const real = JSON.parse(readFileSync(new URL("../../site/data/startups.json", import.meta.url)));
   const r = await installPlugins([async () => ({ default: gruenderorte })], { load: async () => real });
   const [l] = r.layers();
-  assert.deepEqual([l.id, l.on, l.sites.length], ["startups", false, real.items.length]);
+  assert.deepEqual([l.id, l.on.civ, l.sites.length], ["startups", false, real.items.length]);
   assert.ok(l.sites.every(s => ART[s.sprite] && s.sub && s.city));
   const by = n => l.sites.find(s => s.name === n);
   assert.deepEqual(by("Coworking0711").links, [{ label: "Website", url: "https://www.coworking0711.de" }]);
   assert.deepEqual(by("Coworking0711").tip, [["Website", "www.coworking0711.de"]]);
   assert.deepEqual([by("Coworking0711").sprite, by("Makerspace Universum").sprite], ["office", "maker"]);
   assert.deepEqual([by("Technologiepark").links, by("Technologiepark").tip], [[], []]);
-  assert.ok(r.facts("wirtschaftsfoerderung")[0].startsWith(`${real.items.length} `));
+  assert.ok(r.facts("wirtschaftsfoerderung")[0].text.startsWith(`${real.items.length} `));
 });
 
 test("Wunder: Gründungsjahr ohne führende Null", () => {
@@ -157,7 +158,7 @@ const withReal = (feature, gone = []) => installPlugins([async () => ({ default:
 test("weltmarktfuehrer: Ort oder Kennzeichen am Wunder, nie beides", async () => {
   const r = await withReal(weltmarktfuehrer), [l] = r.layers(), total = real("research").champions.length;
   const marked = real("wonders").wonders.filter(w => r.badges("wonder", w).length);
-  assert.deepEqual([l.id, l.on, l.sites.length, marked.length], ["champions", true, total - 12, 12]);
+  assert.deepEqual([l.id, l.on.civ, l.sites.length, marked.length], ["champions", true, total - 12, 12]);
   assert.ok(!l.sites.some(s => s.name === "Robert Bosch") && marked.some(w => w.name === "Robert Bosch"));
   assert.ok(l.sites.every(s => ART[s.sprite] && s.city && s.links[0].label === "Index-Profil"));
   const by = n => l.sites.find(s => s.name === n);
@@ -171,10 +172,38 @@ test("weltmarktfuehrer: Ort oder Kennzeichen am Wunder, nie beides", async () =>
 
 test("forschung: ohne die Institute, die schon Wunder sind, mit Motiv je Art", async () => {
   const [l] = (await withReal(forschung)).layers(), ids = new Set(real("wonders").wonders.map(w => w.id));
-  assert.deepEqual([l.id, l.on, l.sites.length], ["research", true, real("research").institutes.filter(i => !ids.has(i.id)).length]);
+  assert.deepEqual([l.id, l.on.civ, l.sites.length], ["research", true, real("research").institutes.filter(i => !ids.has(i.id)).length]);
   assert.ok(l.sites.every(s => ART[s.sprite] && s.city && s.sub));
   const by = n => l.sites.find(s => s.short === n);
   assert.equal(by("Fraunhofer IPA"), undefined);
   assert.deepEqual(["DLR Stuttgart", "HLRS", "WINSENT Windtestfeld", "Bosch Forschungscampus", "ZSW"].map(n => by(n).sprite), ["aerospace", "datacenter", "wind", "hq", "lab"]);
   assert.equal(by("ZSW").rows[0][0], "Einrichtung");
+});
+
+test("plugins: Abschnitt nur für eine Ansicht, Satz mit Gemeinde braucht beides", () => quiet(async ({ errors }) => {
+  const r = await installPlugins([
+    plugin("a", api => api.section("city", { tab: "t", look: "civ", build: () => ({ title: "T", items: [] }) })),
+    plugin("b", api => api.fact("landwirtschaft", "In {city}", { city: "1" })),
+    plugin("c", api => api.fact("landwirtschaft", "In {city}")), plugin("d", api => api.fact("landwirtschaft", "Hier", { city: "1" })),
+  ], {});
+  assert.deepEqual([{ look: "civ" }, { look: "scifi" }, {}].map(o => r.sections("city", {}, o).length), [1, 0, 1]);
+  assert.deepEqual(r.facts("landwirtschaft"), [{ text: "In {city}", city: "1" }]);
+  assert.equal(errors.callCount(), 2);
+}));
+
+test("ressourcen: Ebene, Schildchen im Überblick und Sätze der Landwirtin", async () => {
+  const r = await withReal(ressourcen), [l] = r.layers(), { items } = real("resources");
+  assert.deepEqual([l.id, l.on, l.search, l.sites.length], ["resources", { civ: true, scifi: false }, false, items.length]);
+  assert.ok(l.sites.every(s => ART[s.sprite] && s.sprite !== "factory" && s.city && s.sub));
+  const by = n => l.sites.find(s => s.name === n);
+  const wine = by("Weinberge Remshalden");
+  assert.deepEqual([wine.label, wine.value, wine.tip, wine.rows[0], wine.listed], ["Remshalden · 123 ha", "123 ha", [["Weinberge in OSM auf Gemeindegebiet", "Remshalden"]], ["Fläche", "123,0 ha"], false]);
+  assert.deepEqual([by("Kraftwerk Pleidelsheim").rows[0], by("Kraftwerk Pleidelsheim").listed], [["Leistung", "4,4 MW"], true]);
+  // Quelle ohne Menge: keine erfundene 0
+  const spring = by("Sauerbrunnen");
+  assert.deepEqual([spring.label, spring.value, spring.rows[0][0]], ["Sauerbrunnen", null, "Details"]);
+  const [s] = r.sections("city", { id: "08119090" }, { tab: "overview", look: "civ" });
+  assert.ok(s.items.some(i => i.tag === "Weinbau · 123 ha"));
+  assert.deepEqual(r.sections("city", { id: "0" }), []);
+  assert.equal(r.facts("landwirtschaft").length, 3);
 });

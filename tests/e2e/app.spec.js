@@ -256,6 +256,18 @@ test.describe("Civ-Look", () => {
     await expect(d).toContainText("(Weltmarktführer-Index)");
   });
 
+  test("Ressourcen: Schildchen im Steckbrief, Landwirtin, in Sci-Fi zunächst aus", async ({ page }) => {
+    await open(page, { hash: "#remshalden" });
+    await expect(page.locator(".panel-body")).toContainText("Weinbau · 123 ha");
+    await expect(page.locator('[data-layer="resources"]')).toHaveAttribute("aria-pressed", "true");
+    await page.locator("#btn-advisors").evaluate(b => b.click());   // auf dem Handy kann das Panel ihn verdecken
+    await expect(page.locator("#modal")).toContainText(/Größte Weinbaugemeinde: .+ mit \d+ ha Reben/);
+    await expect(page.locator("#modal")).not.toContainText("{city}");
+    await page.keyboard.press("Escape");
+    await page.locator('#look-switch [data-look="scifi"]').click();
+    await expect(page.locator('#scifi .toggles input[data-t="resources"]')).not.toBeChecked();
+  });
+
   test("Sci-Fi-Dossier zeigt Kennzahlen eines Wunders lesbar", async ({ page }) => {
     await open(page, { hash: "#wunder-fraunhofer-ipa", look: "scifi" });
     const d = page.locator("#scifi .sf-dossier");

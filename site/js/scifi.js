@@ -27,7 +27,6 @@ const SIGNALS = [
   { id: "flow", label: "Transitströme", hint: "Pendler", on: true },
   { id: "lbl", label: "Kolonie-Kennungen", hint: "Namen", on: true },
   { id: "wonders", label: "Wunder", hint: "Bauwerke, Museen, Natur", on: true },
-  { id: "resources", label: "Ressourcen", hint: "Kraftwerke, Wein, Quellen", on: false },
   { id: "transport", label: "Verkehr", hint: "Bahn, Autobahn, Flughafen", on: false },
 ];
 const WONDER_COLOR = { landmark: "#ffd37a", museum: "#d3a6ff", leisure: "#9fe08a", natural: "#b9e3c6", science: "#7fc8ff", company: "#ffb070" };
@@ -104,7 +103,8 @@ export class SciFi {
     this.sel = null; this.selKind = null; this.hover = -1; this.hoverSite = null; this.anim = null; this.fly = null;
     this.active = false; this.raf = 0; this.lastRender = 0; this.built = false;
     this.ext = hooks.registry?.layers() ?? [];   // Ebenen aus site/js/features/
-    this.signals = [...SIGNALS, ...this.ext];
+    this.byLayer = new Map(this.ext.map(l => [l.id, l]));
+    this.signals = [...SIGNALS, ...this.ext.map(l => ({ ...l, on: l.on.scifi }))];
     this.sig = Object.fromEntries(this.signals.map(s => [s.id, s.on]));
     this.transit = data.transit ? new Transit(data.transit) : null;
     // Auswahl und Linse kommen aus dem gemeinsamen Store (Adresszeile, Civ-Ansicht)
@@ -202,8 +202,6 @@ export class SciFi {
   buildSites() {
     const d = this.d, out = [], cellOf = (x, y) => this.grid.cellAt(x, y);
     for (const w of d.wonders?.wonders || []) out.push({ layer: "wonders", kind: "wonder", ref: w, name: w.name, sub: w.kind_label, x: w.x, y: w.y, cell: w.cell ?? cellOf(w.x, w.y), color: WONDER_COLOR[w.kind] || "#ffd37a", city: w.city });
-    const rt = new Map((d.resources?.types || []).map(t => [t.id, t]));
-    for (const r of d.resources?.items || []) { const t = rt.get(r.type); out.push({ layer: "resources", kind: "resource", ref: r, type: t, name: r.name || t?.name, sub: t?.name, x: r.x, y: r.y, cell: cellOf(r.x, r.y), color: t?.color || "#7fd3d6", city: r.city }); }
     for (const l of this.ext) for (const s of l.sites) out.push({ layer: l.id, kind: "site", ref: s, name: s.short ?? s.name, sub: s.sub || l.label, x: s.x, y: s.y, cell: cellOf(s.x, s.y), color: safeColor(s.color.scifi), city: s.city });
     for (const a of d.infrastructure?.airports || []) out.push({ layer: "transport", kind: "airport", ref: a, name: a.name, sub: "Flughafen", x: a.x, y: a.y, cell: cellOf(a.x, a.y), color: "#ffffff", city: a.city, big: true });
     for (const p of d.infrastructure?.ports || []) out.push({ layer: "transport", kind: "port", ref: p, name: p.name, sub: p.type || "Hafen", x: p.x, y: p.y, cell: cellOf(p.x, p.y), color: "#ffffff", city: p.city, big: true });
@@ -399,10 +397,10 @@ export class SciFi {
       }
     }
   }
-  siteSize(s) { const f = Math.max(.65, Math.min(1.6, .55 + this.cam.z * .55)); return (s.big || s.layer === "wonders" ? 36 : s.layer === "resources" ? 26 : s.ref.size?.scifi ?? 30) * f; }
+  siteSize(s) { const f = Math.max(.65, Math.min(1.6, .55 + this.cam.z * .55)); return (s.big || s.layer === "wonders" ? 36 : s.ref.size?.scifi ?? 30) * f; }
   drawSites(t) {
     const ctx = this.ctx, z = this.cam.z, placed = [];
-    const list = this.visibleSites().filter(s => s.layer !== "resources" || s.big || z >= .3);
+    const list = this.visibleSites().filter(s => z >= (s.ref.minZoom?.scifi ?? 0));
     for (const s of list) s._xy = this.toScreen(...this.siteBase(s));
     list.sort((a, b) => a._xy[1] - b._xy[1]);
     this.siteHits = [];
@@ -509,7 +507,7 @@ export class SciFi {
     el.querySelector(`[aria-pressed="true"]`)?.scrollIntoView({ block: "center" });
   }
   buildToggles() {
-    const avail = { transit: this.transit, flow: this.routes.length, lbl: 1, wonders: this.d.wonders, resources: this.d.resources, transport: this.d.infrastructure, ...Object.fromEntries(this.ext.map(l => [l.id, 1])) };
+    const avail = { transit: this.transit, flow: this.routes.length, lbl: 1, wonders: this.d.wonders, transport: this.d.infrastructure, ...Object.fromEntries(this.ext.map(l => [l.id, 1])) };
     const box = this.q(".toggles");
     box.innerHTML = this.signals.filter(s => avail[s.id]).map(s => `<label><input type="checkbox" data-t="${esc(s.id)}" ${this.sig[s.id] ? "checked" : ""}><span>${esc(s.label)}<small>${esc(s.hint)}</small></span></label>`).join("");
     box.addEventListener("change", e => {
@@ -587,9 +585,9 @@ export class SciFi {
     const win = this.byLens.get("winner"), wv = win?.values?.[i];
     const votes = PARTIES.map(([id, name, col]) => [name, this.byLens.get(id)?.values?.[i], col]).filter(x => x[1] != null).sort((a, b) => b[1] - a[1]);
     const vmax = Math.max(...votes.map(v => v[1]), .01);
-    const sites = this.sites.filter(s => s.city === c.id && (s.layer === "wonders" || s.layer === "transport" || (s.layer === "resources" && s.type?.category === "energy")));
+    const sites = this.sites.filter(s => s.city === c.id && (s.layer === "wonders" || s.layer === "transport" || s.ref.listed));
     // Beiträge der Erweiterungen (site/js/features/)
-    const badges = this.hooks.registry?.badges("city", c) ?? [], ext = this.hooks.registry?.sections("city", c) ?? [];
+    const badges = this.hooks.registry?.badges("city", c) ?? [], ext = this.hooks.registry?.sections("city", c, { look: "scifi" }) ?? [];
     const extSrc = (this.d.sources ?? []).filter(s => badges.some(b => b.source === s.id) || ext.some(x => x.sources?.includes(s.id)));
     this.openDossier(`<div class="class">${c.capital ? "NEXUS · HAUPTKOLONIE" : c.population > 40000 ? "KOLONIE KLASSE I" : c.population > 12000 ? "KOLONIE KLASSE II" : "AUSSENPOSTEN"}</div>
       <h1>${esc(c.name)}</h1><div class="sub"><button type="button" class="lnk" data-sector="${c.kreis}">SEKTOR ${esc(kreis.toUpperCase())}</button> · AGS ${c.id}</div>
@@ -612,7 +610,7 @@ export class SciFi {
       <div class="cmd" style="border:0"><span>${ts.years.at(-1)}</span><span style="color:#ffb020">${N1(vals.at(-1) / 1e6)} Mio. €</span></div>` : ""}
       ${sites.length ? `<h3>Signaturen in der Kolonie</h3><div class="sites">${sites.slice(0, 12).map(s => `<button type="button" data-site="${this.sites.indexOf(s)}"><i style="border-color:${s.color}"></i>${esc(s.name)}<small>${esc(s.sub || "")}</small></button>`).join("")}</div>` : ""}
       ${ext.map(x => `<h3>${esc(x.title)}</h3>${x.note ? `<p class="ext">${esc(x.note)}</p>` : ""}${x.items.map(i => i.share != null
-        ? `<div class="cmd"><span>${esc(i.label)}</span><span>${formatValue({ format: "pct" }, i.share)}</span></div>` : `<p class="ext">${esc(i.text)}</p>`).join("")}`).join("")}
+        ? `<div class="cmd"><span>${esc(i.label)}</span><span>${formatValue({ format: "pct" }, i.share)}</span></div>` : `<p class="ext">${esc(i.text ?? i.tag)}</p>`).join("")}`).join("")}
       ${extSrc.length ? `<p class="ext src">Quellen: ${extSrc.map(credit).join(" · ")}</p>` : ""}`, "city", c);
   }
   showSite(s) {
@@ -621,10 +619,6 @@ export class SciFi {
       if (r.desc) rows.push(["Beschreibung", r.desc]);
       for (const b of this.hooks.registry?.badges("wonder", r) ?? []) rows.push([b.name, b.title ? `${b.label} (${b.title})` : b.label]);
       for (const f of wonderFacts(r)) rows.push([f.label, f.year ? `${f.value} (${f.year})` : f.value]);
-    } else if (s.kind === "resource") {
-      if (r.value != null) rows.push(["Leistung", `${N1(r.value)} ${esc(r.unit || s.type?.unit || "")}`]);
-      if (r.detail) rows.push(["Details", r.detail]);
-      if (s.type?.description) rows.push(["Typ", s.type.description]);
     } else if (s.kind === "site") rows.push(...(r.rows ?? []));
     else if (s.kind === "airport") rows.push(["Klasse", r.hub === "international" ? "Internationaler Flughafen" : r.hub || "Flughafen"]);
     else if (s.kind === "port") rows.push(["Typ", r.type || "Hafen"]);
@@ -699,7 +693,7 @@ export class SciFi {
       ...this.cities.map(c => ({ label: c.name, sub: `KOLONIE · ${N0(c.population)}`, go: () => this.focusCity(c), score: c.population })),
       ...this.kreise.map((k, i) => ({ label: k.name, sub: "SEKTOR", go: () => this.showSector(i), score: 1e7 })),
       ...(this.transit?.stops || []).map(st => ({ label: st.name, sub: (st.mode === "s" ? "S-BAHN " : "STADTBAHN ") + this.transit.linesOf(st).map(l => l.ref).join(" "), go: () => { this.sig.transit = true; this.syncToggles(); this.flyTo(st.x, PY(st.y, this.H[this.grid.cellAt(st.x, st.y)] || 0), Math.max(this.cam.z, 1.6)); this.showStop(st); }, score: 1 })),
-      ...this.sites.filter(s => ["wonders", "transport"].includes(s.layer) || s.kind === "site").map(s => ({ label: s.name, sub: (s.sub || "").toUpperCase(), go: () => { this.sig[s.layer] = true; this.syncToggles(); this.flyTo(...this.siteBase(s), Math.max(this.cam.z, 1.3)); this.showSite(s); }, score: 0 })),
+      ...this.sites.filter(s => ["wonders", "transport"].includes(s.layer) || s.kind === "site" && this.byLayer.get(s.layer).search !== false).map(s => ({ label: s.name, sub: (s.sub || "").toUpperCase(), go: () => { this.sig[s.layer] = true; this.syncToggles(); this.flyTo(...this.siteBase(s), Math.max(this.cam.z, 1.3)); this.showSite(s); }, score: 0 })),
     ];
     this.searchItems = search(pool, q, 8);
     this.searchIdx = 0; this.renderSearch();

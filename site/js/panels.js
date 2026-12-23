@@ -43,9 +43,10 @@ const srcLine = (app, ids) => {
 
 // Abschnitt einer Erweiterung (Aufbau siehe core/plugins.js)
 const sectionBlock = s => {
-  const bars = s.items.filter(i => i.share != null), texts = s.items.filter(i => i.text);
+  const bars = s.items.filter(i => i.share != null), texts = s.items.filter(i => i.text), tags = s.items.filter(i => i.tag);
   return `<section><h3>${esc(s.title)}${s.note ? ` <small>${esc(s.note)}</small>` : ""}</h3>
     ${bars.length ? `<div class="bars">${bars.map(i => bar(i.label, i.share, 1, fmtPct(i.share, 0), safeColor(i.color))).join("")}</div>` : ""}
+    ${tags.length ? `<div class="chips-row">${tags.map(i => `<span class="pill">${esc(i.tag)}</span>`).join("")}</div>` : ""}
     ${texts.map(i => `<p>${esc(i.text)}</p>`).join("")}</section>`;
 };
 
@@ -82,12 +83,11 @@ export function cityPanel(app, c, cur) {
   const avg = key => cells.reduce((s, i) => s + w.pct[key][i], 0) / n / 100;
   const elevs = cells.map(i => w.elev[i]);
   const wonders = (app.wonders?.wonders ?? []).filter(x => x.city === c.id);
-  const res = (app.resources?.items ?? []).filter(x => x.city === c.id);
   const routesIn = (app.commuters?.routes ?? []).filter(r => r.to === c.id).slice(0, 6);
   const routesOut = (app.commuters?.routes ?? []).filter(r => r.from === c.id).slice(0, 6);
   const stations = (app.infrastructure?.stations ?? []).filter(s => s.city === c.id);
   // Beiträge der Erweiterungen (site/js/features/)
-  const badges = app.registry?.badges("city", c) ?? [], landExt = app.registry?.sections("city", c, "land") ?? [];
+  const badges = app.registry?.badges("city", c) ?? [], ext = tab => app.registry?.sections("city", c, { tab, look: "civ" }) ?? [], landExt = ext("land");
   const pill = [`<span class="pill" style="border-color:${KREIS_COLORS[c.kreis]};color:${KREIS_COLORS[c.kreis]}">${esc(k.name)}</span>`];
   if (c.capital) pill.push(`<span class="pill gold">Landeshauptstadt</span>`);
   else if (k.seat === c.id) pill.push(`<span class="pill gold">Kreisstadt</span>`);
@@ -106,7 +106,7 @@ export function cityPanel(app, c, cur) {
     ${person(c.mayor?.title ?? "Bürgermeister", c.mayor)}
     <div class="ranks">${seal(pop.r, pop.n, "Einwohner")}${seal(jobs.r, jobs.n, "Arbeitsplätze")}${seal(dens.r, dens.n, "Dichte")}${seal(rankOf(app, c, "establishments").r, 179, "Betriebe")}</div>
     ${wonders.length ? `<section><h3>Wunder &amp; Sitze <small>${wonders.length}</small></h3><div class="bars">${wonders.map(x => `<button class="linkish" data-wonder="${x.id}" style="text-align:left">${esc(x.name)} <span class="src">· ${esc(x.kind_label)}</span></button>`).join("")}</div></section>` : ""}
-    ${res.length ? `<section><h3>Ressourcen</h3><div class="chips-row">${res.map(r => `<span class="pill">${esc(app.layers.resTypes.get(r.type)?.name ?? r.type)}${r.value ? " · " + fmt(r.value, r.value < 10 ? 1 : 0) + " " + r.unit : ""}</span>`).join("")}</div></section>` : ""}
+    ${ext("overview").map(sectionBlock).join("")}
     <section><button class="chip" data-cityview>${icon("map")} Stadtansicht öffnen</button></section>
     ${srcLine(app, ["gv_isys", "ba_gemband", "pendleratlas", ...badges.flatMap(b => b.source ?? [])])}`;
 

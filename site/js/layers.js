@@ -1,13 +1,12 @@
-// Karten-Ebenen: Verkehr, Wunder, Ressourcen, Pendler, Landschaften und die Ebenen der Erweiterungen
+// Karten-Ebenen: Verkehr, Wunder, Pendler, Landschaften und die Ebenen der Erweiterungen
 import { icon } from "./icons.js";
-import { fmt, fmtInt, fmtShort, esc } from "./format.js";
+import { fmtShort, esc } from "./format.js";
 import { KREIS_COLORS } from "./terrain.js";
 import { sprite, drawSprite, motifOf } from "./sprites.js";
 import { Transit } from "./transit.js";
 
 const LAYERS = [
   { id: "wonders", label: "Wunder", ic: "star", on: true },
-  { id: "resources", label: "Ressourcen", ic: "gem", on: true },
   { id: "transit", label: "S- & U-Bahn", ic: "train", on: true },
   { id: "transport", label: "Verkehr", ic: "car", on: true },
   { id: "commuters", label: "Pendler", ic: "route", on: false },
@@ -15,36 +14,13 @@ const LAYERS = [
 
 const KIND_COLOR = { landmark: "#e8b923", museum: "#b07ce8", leisure: "#8cc152", natural: "#a7c4a0", science: "#5aa9e6", company: "#e08a3c" };
 
-// Kleine Vektor-Glyphen für Medaillons (Mittelpunkt 0,0, Radius ~1)
-const GLYPH = {
-  landmark(c) { c.beginPath(); c.moveTo(-.15, -.75); c.lineTo(.15, -.75); c.lineTo(.3, .6); c.lineTo(-.3, .6); c.closePath(); c.fill(); c.fillRect(-.5, .55, 1, .2); },
-  museum(c) { c.beginPath(); c.moveTo(0, -.75); c.lineTo(.7, -.35); c.lineTo(-.7, -.35); c.closePath(); c.fill(); for (const x of [-.45, -.15, .15, .45]) c.fillRect(x - .07, -.3, .14, .75); c.fillRect(-.7, .45, 1.4, .2); },
-  leisure(c) { star(c, .75); c.fill(); },
-  natural(c) { c.beginPath(); c.moveTo(-.8, .6); c.lineTo(-.15, -.6); c.lineTo(.2, 0); c.lineTo(.4, -.3); c.lineTo(.85, .6); c.closePath(); c.fill(); },
-  science(c) { c.beginPath(); c.moveTo(-.22, -.75); c.lineTo(.22, -.75); c.lineTo(.22, -.2); c.lineTo(.65, .65); c.lineTo(-.65, .65); c.lineTo(-.22, -.2); c.closePath(); c.fill(); },
-  company(c) { c.beginPath(); c.moveTo(-.75, .65); c.lineTo(-.75, -.1); c.lineTo(-.3, .2); c.lineTo(-.3, -.1); c.lineTo(.15, .2); c.lineTo(.15, -.75); c.lineTo(.5, -.75); c.lineTo(.5, .2); c.lineTo(.75, .2); c.lineTo(.75, .65); c.closePath(); c.fill(); },
-  thermal(c) { c.beginPath(); c.moveTo(.15, -.8); c.lineTo(-.45, .1); c.lineTo(-.02, .1); c.lineTo(-.2, .8); c.lineTo(.45, -.15); c.lineTo(.02, -.15); c.closePath(); c.fill(); },
-  hydro(c) { c.beginPath(); c.moveTo(0, -.8); c.bezierCurveTo(.5, -.1, .6, .2, .6, .3); c.arc(0, .3, .6, 0, Math.PI); c.bezierCurveTo(-.6, .2, -.5, -.1, 0, -.8); c.fill(); },
-  solar(c) { c.beginPath(); c.arc(0, 0, .38, 0, 7); c.fill(); c.lineWidth = .14; for (let k = 0; k < 8; k++) { const a = k * Math.PI / 4; c.beginPath(); c.moveTo(Math.cos(a) * .52, Math.sin(a) * .52); c.lineTo(Math.cos(a) * .8, Math.sin(a) * .8); c.stroke(); } },
-  quarry(c) { c.beginPath(); c.moveTo(-.7, .6); c.lineTo(-.4, .2); c.lineTo(-.1, .2); c.lineTo(.15, -.2); c.lineTo(.45, -.2); c.lineTo(.7, -.6); c.lineTo(.7, .6); c.closePath(); c.fill(); },
-  mineral(c) { c.beginPath(); c.arc(0, .35, .55, Math.PI, 0); c.fill(); c.fillRect(-.08, -.6, .16, .7); c.beginPath(); c.arc(-.3, -.45, .18, 0, 7); c.arc(.3, -.45, .18, 0, 7); c.fill(); },
-  wine(c) { for (const [x, y] of [[-.3, -.25], [.05, -.25], [.4, -.25], [-.12, .1], [.22, .1], [.05, .45]]) { c.beginPath(); c.arc(x - .05, y, .2, 0, 7); c.fill(); } },
-  orchard(c) { c.beginPath(); c.arc(0, .1, .58, 0, 7); c.fill(); c.fillRect(-.06, -.75, .12, .35); },
-  wind(c) { c.lineWidth = .14; c.beginPath(); c.moveTo(0, .1); c.lineTo(-.05, .85); c.lineTo(.05, .85); c.closePath(); c.fill(); for (let k = 0; k < 3; k++) { const a = -Math.PI / 2 + k * 2 * Math.PI / 3; c.beginPath(); c.moveTo(0, .05); c.lineTo(Math.cos(a) * .75, .05 + Math.sin(a) * .75); c.stroke(); } c.beginPath(); c.arc(0, .05, .12, 0, 7); c.fill(); },
-  battery(c) { c.fillRect(-.45, -.55, .9, 1.2); c.fillRect(-.18, -.75, .36, .2); c.fillStyle = "#14191b"; c.fillRect(-.3, -.1, .6, .18); },
-  airport(c) { c.beginPath(); c.moveTo(0, -.85); c.lineTo(.12, -.2); c.lineTo(.8, .15); c.lineTo(.8, .3); c.lineTo(.12, .15); c.lineTo(.1, .55); c.lineTo(.3, .75); c.lineTo(-.3, .75); c.lineTo(-.1, .55); c.lineTo(-.12, .15); c.lineTo(-.8, .3); c.lineTo(-.8, .15); c.lineTo(-.12, -.2); c.closePath(); c.fill(); },
-  port(c) { c.lineWidth = .16; c.beginPath(); c.arc(0, -.5, .16, 0, 7); c.moveTo(0, -.34); c.lineTo(0, .7); c.moveTo(-.35, -.15); c.lineTo(.35, -.15); c.moveTo(-.6, .25); c.quadraticCurveTo(-.5, .7, 0, .7); c.quadraticCurveTo(.5, .7, .6, .25); c.stroke(); },
-};
-function star(c, r) { c.beginPath(); for (let k = 0; k < 10; k++) { const a = -Math.PI / 2 + k * Math.PI / 5, rr = k % 2 ? r * .45 : r; c.lineTo(Math.cos(a) * rr, Math.sin(a) * rr); } c.closePath(); }
-
 export class Layers {
   constructor(app) {
     this.app = app;
     this.ext = app.registry?.layers() ?? [];   // Ebenen aus site/js/features/
-    this.all = [...LAYERS, ...this.ext.map(l => ({ id: l.id, label: l.label, ic: l.icon, on: l.on }))];
+    this.all = [...LAYERS, ...this.ext.map(l => ({ id: l.id, label: l.label, ic: l.icon, on: l.on.civ }))];
     if (!app.store.get().layers) app.store.set({ layers: Object.fromEntries(this.all.map(l => [l.id, l.on])) });
     this.hits = [];
-    this.resTypes = new Map((app.resources?.types ?? []).map(t => [t.id, t]));
     this.transit = app.transit ? new Transit(app.transit) : null;
     this.prepare();
     this.renderToggles();
@@ -55,7 +31,7 @@ export class Layers {
 
   available(id) {
     const a = this.app;
-    return { wonders: a.wonders, resources: a.resources, transport: a.infrastructure, transit: a.transit, commuters: a.commuters }[id] ?? this.ext.some(l => l.id === id);
+    return { wonders: a.wonders, transport: a.infrastructure, transit: a.transit, commuters: a.commuters }[id] ?? this.ext.some(l => l.id === id);
   }
 
   renderToggles() {
@@ -107,21 +83,18 @@ export class Layers {
     if (app.cityview?.active) return;
     // Illustrationen in Bildschirmkoordinaten
     const items = [];
-    if (this.state.resources && app.resources) for (const r of app.resources.items) {
-      const minZ = r.type === "thermal" || r.type === "wine" || r.type === "mastr_wind" ? 0.2 : r.type === "orchard" || r.type === "quarry" || r.type.startsWith("mastr_") ? 0.45 : 0.6;
-      const glyph = { mastr_solar: "solar", mastr_wind: "wind", mastr_bio: "orchard", mastr_storage: "battery" }[r.type] ?? r.type;
-      if (z >= minZ) items.push({ kind: "resource", it: r, glyph, color: this.resTypes.get(r.type)?.color ?? "#ccc", r: 9, label: z > 1.4 ? r.name.replace(/^(Weinberge|Streuobstwiesen) /, "") : null, val: r.value ? `${fmt(r.value, r.value < 10 ? 1 : 0)} ${r.unit}` : null });
-    }
     if (this.state.wonders && app.wonders) for (const w of app.wonders.wonders) {
       const big = ["Fernsehturm", "Residenzschloss", "Wilhelma", "Mercedes-Benz Museum", "Porsche Museum", "Uni Stuttgart", "Bosch", "Mercedes-Benz", "Porsche", "Weissenhofsiedlung", "Burg Teck", "Hohenstaufen", "Uni Hohenheim", "Flughafen"].includes(w.short);
       if (z < (big ? 0.2 : 0.55)) continue;
-      items.push({ kind: "wonder", it: w, glyph: w.kind, color: KIND_COLOR[w.kind], r: big ? 12 : 10, label: z > (big ? 0.7 : 1.1) ? w.short : null, ring: true });
+      items.push({ kind: "wonder", it: w, color: KIND_COLOR[w.kind], r: big ? 12 : 10, label: z > (big ? 0.7 : 1.1) ? w.short : null });
     }
     if (this.state.transport && app.infrastructure && z >= 0.2) {
-      for (const a of app.infrastructure.airports) items.push({ kind: "airport", it: a, glyph: "airport", color: "#efe6cf", r: 12, label: z > .5 ? "Flughafen" : null });
-      for (const p of app.infrastructure.ports) if (z > .45) items.push({ kind: "port", it: p, glyph: "port", color: "#5aa9e6", r: 9, label: z > 1 ? p.name : null });
+      for (const a of app.infrastructure.airports) items.push({ kind: "airport", it: a, color: "#efe6cf", r: 12, label: z > .5 ? "Flughafen" : null });
+      for (const p of app.infrastructure.ports) if (z > .45) items.push({ kind: "port", it: p, color: "#5aa9e6", r: 9, label: z > 1 ? p.name : null });
     }
-    for (const l of this.ext) if (this.state[l.id] && z > (l.minZoom ?? .3)) for (const s of l.sites) items.push({ kind: "site", it: s, color: s.color.civ, r: s.size?.civ ?? 8, label: z > (l.labelZoom ?? 1.2) ? s.short ?? s.name : null });
+    for (const l of this.ext) if (this.state[l.id]) for (const s of l.sites) {
+      if (z > (s.minZoom?.civ ?? l.minZoom ?? .3)) items.push({ kind: "site", it: s, color: s.color.civ, r: s.size?.civ ?? 8, label: z > (l.labelZoom ?? 1.2) ? s.label ?? s.short ?? s.name : null });
+    }
     this.drawSprites(ctx, items, info);
   }
 
@@ -236,44 +209,12 @@ export class Layers {
       drawSprite(ctx, sprite(motifOf(m.kind, m.it), "civ", size, m.color, m.it), sx, foot);
       if (m.label) {
         ctx.font = `600 11.5px "Alegreya Sans", sans-serif`; ctx.textBaseline = "middle"; ctx.textAlign = "center";
-        const text = m.val ? `${m.label} · ${m.val}` : m.label, w = ctx.measureText(text).width;
+        const w = ctx.measureText(m.label).width;
         ctx.fillStyle = "rgba(16,20,22,.85)"; ctx.beginPath(); ctx.roundRect(sx - w / 2 - 5, foot + 4, w + 10, 16, 3); ctx.fill();
         ctx.fillStyle = m.color; ctx.fillRect(sx - w / 2 - 5, foot + 4, 2.5, 16);
-        ctx.fillStyle = "#efe6cf"; ctx.fillText(text, sx, foot + 12.5);
+        ctx.fillStyle = "#efe6cf"; ctx.fillText(m.label, sx, foot + 12.5);
       }
       this.hits.push({ sx, sy: cy, r: size * .45, m });
-    }
-    ctx.restore();
-  }
-
-  drawMedallions(ctx, items, info) {
-    const cam = this.app.cam, dpr = this.app.map.dpr;
-    ctx.save();
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    const placed = [];
-    items.sort((a, b) => b.r - a.r);
-    for (const m of items) {
-      const [sx, sy] = cam.toScreen(m.it.x, m.it.y);
-      if (sx < -30 || sy < -30 || sx > cam.vw + 30 || sy > cam.vh + 30) continue;
-      if (placed.some(p => Math.hypot(p[0] - sx, p[1] - sy) < p[2] + m.r - 2)) continue;
-      placed.push([sx, sy, m.r]);
-      const r = m.r;
-      ctx.fillStyle = "rgba(0,0,0,.45)"; ctx.beginPath(); ctx.arc(sx + 1, sy + 2, r + 1.5, 0, 7); ctx.fill();
-      ctx.fillStyle = "#14191b"; ctx.beginPath(); ctx.arc(sx, sy, r + 1.5, 0, 7); ctx.fill();
-      ctx.fillStyle = m.ring ? "#14191b" : m.color; ctx.strokeStyle = m.color; ctx.lineWidth = m.ring ? 2 : 0;
-      ctx.beginPath(); ctx.arc(sx, sy, r, 0, 7); ctx.fill(); if (m.ring) ctx.stroke();
-      ctx.save(); ctx.translate(sx, sy); ctx.scale(r * 0.62, r * 0.62);
-      ctx.fillStyle = m.ring ? m.color : "#14191b"; ctx.strokeStyle = ctx.fillStyle;
-      (GLYPH[m.glyph] ?? GLYPH.leisure)(ctx);
-      ctx.restore();
-      if (m.label) {
-        ctx.font = `600 11.5px "Alegreya Sans", sans-serif`; ctx.textBaseline = "middle"; ctx.textAlign = "left";
-        const text = m.val ? `${m.label}  ${m.val}` : m.label;
-        const w = ctx.measureText(text).width;
-        ctx.fillStyle = "rgba(16,20,22,.85)"; ctx.beginPath(); ctx.roundRect(sx + r + 3, sy - 8, w + 10, 16, 3); ctx.fill();
-        ctx.fillStyle = "#efe6cf"; ctx.fillText(text, sx + r + 8, sy + .5);
-      }
-      this.hits.push({ sx, sy, r: r + 3, m });
     }
     ctx.restore();
   }
@@ -298,10 +239,6 @@ export class Layers {
         row("Studierende", met.students && `${fmtShort(met.students.value)}${met.students.year ? " (" + met.students.year + ")" : ""}`) +
         row("Besucher", met.visitors && `${fmtShort(met.visitors.value)} (${met.visitors.year})`) +
         row("Seit", met.inception);
-    }
-    if (m.kind === "resource") {
-      const t = this.resTypes.get(it.type);
-      return `<b>${esc(it.name)}</b><div class="row"><span>${esc(t?.name ?? "")}</span><span>${it.value ? fmt(it.value, it.value < 10 ? 1 : 0) + " " + it.unit : ""}</span></div><div class="row"><span>${esc(it.detail)}</span><span>${esc(city)}</span></div>`;
     }
     if (m.kind === "airport") return `<b>${esc(it.name)}</b><div class="row"><span>Verkehrsflughafen (STR)</span><span>${esc(city)}</span></div>`;
     if (m.kind === "port") return `<b>${esc(it.name)}</b><div class="row"><span>${esc(it.type)}</span><span>${esc(city)}</span></div>`;
@@ -328,7 +265,7 @@ export class Layers {
     for (const m of this.app.region.mdb ?? []) out.push({ label: m.name, sub: `MdB, WK ${m.wk} ${this.app.region.wahlkreise[m.wk] ?? ""}`, go: () => { const c = this.app.cities.find(c => c.wahlkreise?.includes(m.wk)); if (c) this.app.openCity(c, { tab: "politics" }); }, score: 1e5 });
     for (const s of this.transit?.stops ?? []) out.push({ label: s.name, sub: (s.mode === "s" ? "S-Bahn · " : "Stadtbahn · ") + this.transit.linesOf(s).map(l => l.ref).join(" "), go: goTo("transit", s, 2.4), score: 1.5 });
     for (const s of this.app.infrastructure?.stations ?? []) if (s.kind !== "halt") out.push({ label: s.name, sub: "Bahnhof", go: () => { this.app.cam.flyTo(s.x, s.y, 2.4); this.app.request(); }, score: 1 });
-    for (const l of this.ext) for (const s of l.sites) out.push({ label: s.short && s.short !== s.name ? `${s.short} – ${s.name}` : s.name, sub: [l.label, this.app.byId.get(s.city)?.name].filter(Boolean).join(" · "), go: goTo(l.id, s, 2), score: l.score ?? 3 });
+    for (const l of this.ext) if (l.search !== false) for (const s of l.sites) out.push({ label: s.short && s.short !== s.name ? `${s.short} – ${s.name}` : s.name, sub: [l.label, this.app.byId.get(s.city)?.name].filter(Boolean).join(" · "), go: goTo(l.id, s, 2), score: l.score ?? 3 });
     return out;
   }
 }
