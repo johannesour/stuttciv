@@ -2,4 +2,5 @@
 export const FEATURES = [
   () => import("./regionalplan.js"),
   () => import("./militaer.js"),
+  () => import("./gruenderorte.js"),
 ];

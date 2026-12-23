@@ -11,23 +11,26 @@
 // api.section(panel, { tab, build: obj => Section | null })
 //   Section: { title, note?, items: [{ label, share, color } | { text }], sources?: [Quellen-IDs] }
 //   share ist ein Anteil 0…1.
-// api.layer({ id, label, icon, hint, on, sites: [Site] })      zuschaltbare Ebene mit Orten
-//   icon: Name aus icons.js (Civ), hint: Unterzeile des Schalters (Sci-Fi), on: beim Start sichtbar?
-//   Site:    { name, x, y, city?, sub?, value?, rows?: [[Bezeichnung, Wert]], sprite, flag?, color: { civ, scifi } }
+// api.fact(advisor, text)                    Satz für eine Figur im Berater-Dialog
+// api.layer({ id, label, icon, hint, on, minZoom?, sites: [Site] })      zuschaltbare Ebene mit Orten
+//   icon: Name aus icons.js (Civ), hint: Unterzeile des Schalters (Sci-Fi), on: beim Start sichtbar?,
+//   minZoom: ab welchem Zoom die Orte in Civ erscheinen (sonst 0.3)
+//   Site:    { name, x, y, city?, sub?, value?, rows?: [[Bezeichnung, Wert]], link?: { label, url }, sprite, flag?, color: { civ, scifi } }
 //   x/y sind Weltkoordinaten, city die Gemeinde-ID, sprite ein Motiv aus sprites.js, flag dort die Flagge ("us", "de", sonst neutral).
-//   Der Kern zeichnet die Orte, zeigt sub und value im Tooltip, rows im Sci-Fi-Dossier und nimmt sie in die Suche auf.
+//   Der Kern zeichnet die Orte, zeigt sub, value (sonst die Gemeinde) und link im Tooltip, rows und link im Sci-Fi-Dossier
+//   und nimmt sie in die Suche auf. Verlinkt werden nur http(s)-Adressen.
 //
 // Beiträge sind reine Daten, kein HTML: Civ und Sci-Fi zeichnen sie im eigenen Stil und maskieren alle Texte.
-// Bisher gibt es das Panel "city". Fehlt eine Erweiterung oder wirft sie, läuft der Rest weiter.
+// Bisher gibt es das Panel "city" und die Figur "wirtschaftsfoerderung". Fehlt eine Erweiterung oder wirft sie, läuft der Rest weiter.
 
-const PANELS = ["city"];
+const PANELS = ["city"], ADVISORS = ["wirtschaftsfoerderung"];
 
 export function createRegistry() {
-  const badges = [], sections = [], layers = [], installed = [];
+  const badges = [], sections = [], layers = [], facts = [], installed = [];
 
   // Beiträge erst sammeln und nach erfolgreichem install() übernehmen, damit nichts Halbes stehen bleibt
   function collect(id) {
-    const own = { badges: [], sections: [], layers: [] };
+    const own = { badges: [], sections: [], layers: [], facts: [] };
     const check = (panel, fn) => {
       if (!PANELS.includes(panel)) throw new Error(`unbekanntes Panel „${panel}“`);
       if (typeof fn !== "function") throw new Error("Funktion fehlt");
@@ -35,13 +38,18 @@ export function createRegistry() {
     const api = Object.freeze({
       badge(panel, build) { check(panel, build); own.badges.push({ id, panel, build }); },
       section(panel, { tab, build }) { check(panel, build); own.sections.push({ id, panel, tab, build }); },
+      fact(advisor, text) {
+        if (!ADVISORS.includes(advisor)) throw new Error(`unbekannte Figur „${advisor}“`);
+        if (typeof text !== "string" || !text) throw new Error("Text fehlt");
+        own.facts.push({ advisor, text });
+      },
       layer(l) {
         if (!l?.id || !l.label || !Array.isArray(l.sites)) throw new Error("Ebene braucht id, label und sites");
         if ([...layers, ...own.layers].some(x => x.id === l.id)) throw new Error(`Ebene „${l.id}“ doppelt vergeben`);
         own.layers.push(Object.freeze({ ...l, on: !!l.on }));
       },
     });
-    return { api, commit() { badges.push(...own.badges); sections.push(...own.sections); layers.push(...own.layers); installed.push(id); } };
+    return { api, commit() { badges.push(...own.badges); sections.push(...own.sections); layers.push(...own.layers); facts.push(...own.facts); installed.push(id); } };
   }
 
   const run = (list, obj) => list.flatMap(x => {
@@ -52,6 +60,7 @@ export function createRegistry() {
   return {
     installed, collect,
     layers: () => [...layers],
+    facts: advisor => facts.filter(f => f.advisor === advisor).map(f => f.text),
     badges: (panel, obj) => run(badges.filter(x => x.panel === panel), obj),
     // ohne tab: alle Abschnitte des Panels
     sections: (panel, obj, tab) => run(sections.filter(x => x.panel === panel && (tab === undefined || x.tab === tab)), obj),

@@ -31,7 +31,6 @@ const SIGNALS = [
   { id: "research", label: "Forschung", hint: "Fraunhofer, MPI, DLR, Industrie-F&E", on: true },
   { id: "resources", label: "Ressourcen", hint: "Kraftwerke, Wein, Quellen", on: false },
   { id: "transport", label: "Verkehr", hint: "Bahn, Autobahn, Flughafen", on: false },
-  { id: "startups", label: "Gründerorte", hint: "Inkubatoren, Coworking", on: false },
 ];
 const WONDER_COLOR = { landmark: "#ffd37a", museum: "#d3a6ff", leisure: "#9fe08a", natural: "#b9e3c6", science: "#7fc8ff", company: "#ffb070" };
 const PARTIES = [["vote_cdu", "CDU", "#7fb2ff"], ["vote_afd", "AfD", "#3ec7ff"], ["vote_gruene", "Grüne", "#7cf08f"], ["vote_spd", "SPD", "#ff5a66"], ["vote_fdp", "FDP", "#ffe066"], ["vote_linke", "Linke", "#ff6fc8"]];
@@ -216,7 +215,6 @@ export class SciFi {
       out.push({ layer: "champions", kind: "champion", ref: c, name: c.name, sub: `Weltmarktführer · ${c.branche}`, x: c.x, y: c.y, cell: cellOf(c.x, c.y), color: "#ffcf4a", city: c.city });
     }
     for (const i of d.research?.institutes || []) if (!wIds.has(i.id)) out.push({ layer: "research", kind: "institute", ref: i, name: i.short, sub: d.research.kinds?.[i.kind] || "Forschung", x: i.x, y: i.y, cell: cellOf(i.x, i.y), color: "#7fc8ff", city: i.city });
-    for (const s of d.startups?.items || []) out.push({ layer: "startups", kind: "startup", ref: s, name: s.name, sub: d.startups.kinds?.[s.kind] || "Gründerort", x: s.x, y: s.y, cell: cellOf(s.x, s.y), color: "#9fe08a", city: s.city });
     for (const l of this.ext) for (const s of l.sites) out.push({ layer: l.id, kind: "site", ref: s, name: s.name, sub: s.sub || l.label, x: s.x, y: s.y, cell: cellOf(s.x, s.y), color: safeColor(s.color.scifi), city: s.city });
     for (const a of d.infrastructure?.airports || []) out.push({ layer: "transport", kind: "airport", ref: a, name: a.name, sub: "Flughafen", x: a.x, y: a.y, cell: cellOf(a.x, a.y), color: "#ffffff", city: a.city, big: true });
     for (const p of d.infrastructure?.ports || []) out.push({ layer: "transport", kind: "port", ref: p, name: p.name, sub: p.type || "Hafen", x: p.x, y: p.y, cell: cellOf(p.x, p.y), color: "#ffffff", city: p.city, big: true });
@@ -522,7 +520,7 @@ export class SciFi {
     el.querySelector(`[aria-pressed="true"]`)?.scrollIntoView({ block: "center" });
   }
   buildToggles() {
-    const avail = { champions: this.d.research?.champions?.length, research: this.d.research?.institutes?.length, transit: this.transit, flow: this.routes.length, lbl: 1, wonders: this.d.wonders, resources: this.d.resources, transport: this.d.infrastructure, startups: this.d.startups, ...Object.fromEntries(this.ext.map(l => [l.id, 1])) };
+    const avail = { champions: this.d.research?.champions?.length, research: this.d.research?.institutes?.length, transit: this.transit, flow: this.routes.length, lbl: 1, wonders: this.d.wonders, resources: this.d.resources, transport: this.d.infrastructure, ...Object.fromEntries(this.ext.map(l => [l.id, 1])) };
     const box = this.q(".toggles");
     box.innerHTML = this.signals.filter(s => avail[s.id]).map(s => `<label><input type="checkbox" data-t="${esc(s.id)}" ${this.sig[s.id] ? "checked" : ""}><span>${esc(s.label)}<small>${esc(s.hint)}</small></span></label>`).join("");
     box.addEventListener("change", e => {
@@ -645,14 +643,13 @@ export class SciFi {
       if (s.type?.description) rows.push(["Typ", s.type.description]);
     } else if (s.kind === "site") {
       rows.push(...(r.rows ?? []));
-    } else if (s.kind === "startup") {
-      if (r.website) rows.push(["Website", `<a href="${safeUrl(r.website)}" target="_blank" rel="noopener">${esc(r.website.replace(/^https?:\/\//, ""))}</a>`]);
+      if (r.link) rows.push([r.link.label, r.link.url.replace(/^https?:\/\//, ""), r.link.url]);
     } else if (s.kind === "airport") rows.push(["Klasse", r.hub === "international" ? "Internationaler Flughafen" : r.hub || "Flughafen"]);
     else if (s.kind === "port") rows.push(["Typ", r.type || "Hafen"]);
     this.openDossier(`<div class="class" style="color:${s.color}">SIGNATUR · ${esc((s.sub || "").toUpperCase())}</div>
       <h1>${esc(s.name)}</h1><div class="sub">${c ? `KOLONIE <button type="button" class="lnk" data-city="${c.id}">${esc(c.name.toUpperCase())}</button>` : ""}</div>
-      ${rows.map(([a, b]) => `<div class="cmd"><span>${esc(a)}</span><span>${s.kind === "startup" && a === "Website" ? b : esc(b)}</span></div>`).join("")}
-      <div class="acts">${r.profile ? `<a href="${safeUrl(r.profile)}" target="_blank" rel="noopener">Index-Profil ▸</a>` : ""}${r.wikipedia ? `<a href="${safeUrl(r.wikipedia)}" target="_blank" rel="noopener">Wikipedia ▸</a>` : ""}${r.website && s.kind !== "startup" ? `<a href="${safeUrl(r.website)}" target="_blank" rel="noopener">Website ▸</a>` : ""}</div>`, "site", s);
+      ${rows.map(([a, b, url]) => `<div class="cmd"><span>${esc(a)}</span><span>${url ? `<a href="${safeUrl(url)}" target="_blank" rel="noopener">${esc(b)}</a>` : esc(b)}</span></div>`).join("")}
+      <div class="acts">${r.profile ? `<a href="${safeUrl(r.profile)}" target="_blank" rel="noopener">Index-Profil ▸</a>` : ""}${r.wikipedia ? `<a href="${safeUrl(r.wikipedia)}" target="_blank" rel="noopener">Wikipedia ▸</a>` : ""}${r.website ? `<a href="${safeUrl(r.website)}" target="_blank" rel="noopener">Website ▸</a>` : ""}</div>`, "site", s);
   }
   showStop(st) {
     const c = this.cityById.get(st.city), lines = this.transit.linesOf(st);

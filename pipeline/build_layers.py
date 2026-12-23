@@ -277,8 +277,8 @@ for w in wd:
         if w.get(k):
             v, yr = w[k]
             metrics[k] = {"value": v, "year": (yr or "")[:4] or None}
-    if w.get("inception"):
-        metrics["inception"] = w["inception"][:4].lstrip("+")
+    if yr := re.match(r"[+-]?\d+", w.get("inception") or ""):
+        metrics["inception"] = str(int(yr[0]))   # Wikidata füllt auf vier Stellen auf: "0950"
     if w.get("height"):
         metrics["height_m"] = float(w["height"])
     wonders.append({"id": w["qid"], "name": w["label"], "short": w["short"], "kind": w["cat"], "kind_label": KIND[w["cat"]],

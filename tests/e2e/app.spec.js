@@ -207,6 +207,24 @@ test.describe("Civ-Look", () => {
     await expect(page.locator('#scifi .toggles input[data-t="military"]')).toBeChecked();
   });
 
+  test("Gründerorte: Suche, Tooltip und Website-Link", async ({ page }) => {
+    await open(page);
+    if (isMobile(page)) await page.locator("#topbar .search svg").click();
+    await page.locator("#search-input").fill("Coworking0711");
+    await page.locator("#search-results li", { hasText: "Gründerorte" }).first().click();
+    await expect(page.locator('[data-layer="startups"]')).toHaveAttribute("aria-pressed", "true");
+    await expect.poll(() => page.evaluate(() => {
+      const L = window.__stuttciv.app.layers, h = L.hits.find(h => h.m.it.name === "Coworking0711");
+      return h ? L.tooltip(h.m) : "";
+    })).toMatch(/Coworking-Space.*Stuttgart.*Website.*www\.coworking0711\.de/);
+    await page.locator('#look-switch [data-look="scifi"]').click();
+    await page.locator('#scifi [data-tool="search"]').click();
+    await page.locator("#scifi .sf-search input").fill("Coworking0711");
+    await page.locator("#scifi .sf-search li").first().click();
+    await expect(page.locator("#scifi .sf-dossier").getByRole("link", { name: "www.coworking0711.de" })).toHaveAttribute("href", "https://www.coworking0711.de");
+    await expect(page.locator('#scifi .toggles input[data-t="startups"]')).toBeChecked();
+  });
+
   test("Sci-Fi-Dossier zeigt Kennzahlen eines Wunders lesbar", async ({ page }) => {
     await open(page, { hash: "#wunder-fraunhofer-ipa", look: "scifi" });
     const d = page.locator("#scifi .sf-dossier");

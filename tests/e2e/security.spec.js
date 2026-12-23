@@ -40,6 +40,10 @@ test.describe("Sicherheit", () => {
     await page.locator("#scifi .sf-search input").fill("Patch Barracks");
     await page.locator("#scifi .sf-search li").first().click();
     await expect(page.locator("#scifi .sf-dossier")).toContainText("Betreiber");
+    await page.locator('#scifi [data-tool="search"]').click();
+    await page.locator("#scifi .sf-search input").fill("Coworking0711");
+    await page.locator("#scifi .sf-search li").first().click();
+    await expect(page.locator("#scifi .sf-dossier")).toContainText("Website");
     await page.locator('#scifi [data-tool="sources"]').click(); await page.keyboard.press("Escape");
     await page.locator('#scifi [data-tool="search"]').click();
     await page.locator("#scifi .sf-search input").fill("Stutt");

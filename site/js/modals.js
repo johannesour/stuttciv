@@ -43,7 +43,7 @@ export const modals = {
         <tr><td>Sektor</td><td>Landkreis bzw. Stadtkreis. Goldene Linien sind Kreisgrenzen, die cyanfarbene Linie die Regionsgrenze.</td></tr>
         <tr><td>Scan-Modus</td><td>Kennzahl, nach der Säulenhöhe und Farbe gesetzt werden. Tasten 1–8, „Alle Scans“ für alle Linsen.</td></tr>
         <tr><td>Transitströme</td><td>Pendlerströme ab 1.000 Personen am Tag, als wandernde Lichtpunkte.</td></tr>
-        <tr><td>Signaturen</td><td>Wunder, Ressourcen, Verkehr, Gründerorte und Militär als Rauten.</td></tr>
+        <tr><td>Signaturen</td><td>${esc(["Wunder", "Ressourcen", "Verkehr", ...app.registry.layers().map(l => l.label)].join(", "))} als Rauten.</td></tr>
         <tr><td>Credits</td><td>Gewerbesteuer. Klick auf einen Wert in der Kopfleiste öffnet den Ertragsbericht.</td></tr>
       </tbody></table>` : ""}
       <p>Stuttciv zeigt die Region Stuttgart wie ein Rundenstrategiespiel. Jedes Sechseck ist etwa 0,53 km² groß. Gelände, Wälder, Weinberge, Streuobst und Siedlungen stammen aus Satelliten- und OSM-Daten. Jede Zahl stammt aus einer amtlichen oder offenen Quelle.</p>
@@ -149,7 +149,7 @@ function advise(app) {
       facts: [r.business_foundings ? `${fmtInt(r.business_foundings)} echte Betriebsgründungen in der Region.` : "",
         r.trade_tax_series ? `Gewerbesteuer der Region: ${fmtShort(r.trade_tax_series.values[0])} € (${r.trade_tax_series.years[0]}) auf ${fmtShort(r.trade_tax_series.values.at(-1))} € (${r.trade_tax_series.years.at(-1)}).` : "",
         (() => { const w = [...cs].filter(c => c.profile === "Werkbank").length; return `${w} Gemeinden sind Werkbank-Standorte mit Industrieschwerpunkt.`; })(),
-        app.startups ? `${app.startups.items.length} Coworking-Spaces, Gründer- und Technologiezentren auf der Karte (Ebene „Gründer“).` : ""].filter(Boolean) },
+        ...app.registry.facts("wirtschaftsfoerderung").map(esc)].filter(Boolean) },
     { n: "Rektor", role: "Wissenschaft", ic: icon("sci"), c: "var(--y-sci)",
       quote: sci.length ? `Mit ${fmtShort(sci[0].metrics.students.value)} Studierenden ist die ${sci[0].name} unser größter Campus.` : "Forschung ist unser Rohstoff.",
       facts: [`${(app.wonders?.wonders ?? []).filter(w => w.kind === "science").length} Hochschulen und Forschungsinstitute als Wunder verzeichnet.`,

@@ -12,7 +12,6 @@ const LAYERS = [
   { id: "transport", label: "Verkehr", ic: "car", on: true },
   { id: "champions", label: "Weltmarktführer", ic: "gold", on: true },
   { id: "research", label: "Forschung", ic: "sci", on: true },
-  { id: "startups", label: "Gründer", ic: "jobs", on: false },
   { id: "commuters", label: "Pendler", ic: "route", on: false },
 ];
 
@@ -68,7 +67,7 @@ export class Layers {
 
   available(id) {
     const a = this.app;
-    return { wonders: a.wonders, resources: a.resources, transport: a.infrastructure, transit: a.transit, champions: a.research?.champions?.length, research: a.research?.institutes?.length, commuters: a.commuters, startups: a.startups }[id] ?? this.ext.some(l => l.id === id);
+    return { wonders: a.wonders, resources: a.resources, transport: a.infrastructure, transit: a.transit, champions: a.research?.champions?.length, research: a.research?.institutes?.length, commuters: a.commuters }[id] ?? this.ext.some(l => l.id === id);
   }
 
   renderToggles() {
@@ -136,8 +135,7 @@ export class Layers {
     }
     if (this.state.champions) for (const c of this.champions) if (z > .22) items.push({ kind: "champion", it: c, color: "#e8b923", r: c.employees > 10000 ? 11 : 9.5, label: z > 1 ? c.name : null });
     if (this.state.research) for (const i of this.institutes) if (z > .3) items.push({ kind: "institute", it: i, color: "#7fc8ff", r: i.kind === "industry" || i.kind === "dlr" ? 10.5 : 9, label: z > 1.1 ? i.short : null });
-    if (this.state.startups && app.startups) for (const st of app.startups.items) if (z > .25) items.push({ kind: "startup", it: st, glyph: st.kind === "coworking" ? "company" : st.kind === "maker" ? "quarry" : "science", color: "#8cc152", r: 8, label: z > 1.2 ? st.name : null });
-    for (const l of this.ext) if (this.state[l.id] && z > .3) for (const s of l.sites) items.push({ kind: "site", it: s, color: s.color.civ, r: 8, label: z > 1.2 ? s.name : null });
+    for (const l of this.ext) if (this.state[l.id] && z > (l.minZoom ?? .3)) for (const s of l.sites) items.push({ kind: "site", it: s, color: s.color.civ, r: 8, label: z > 1.2 ? s.name : null });
     this.drawSprites(ctx, items, info);
   }
 
@@ -321,11 +319,11 @@ export class Layers {
     }
     if (m.kind === "airport") return `<b>${esc(it.name)}</b><div class="row"><span>Verkehrsflughafen (STR)</span><span>${esc(city)}</span></div>`;
     if (m.kind === "port") return `<b>${esc(it.name)}</b><div class="row"><span>${esc(it.type)}</span><span>${esc(city)}</span></div>`;
-    if (m.kind === "startup") return `<b>${esc(it.name)}</b><div class="row"><span>${esc(this.app.startups.kinds[it.kind])}</span><span>${esc(city)}</span></div>${it.website ? `<div class="row"><span>Website</span><span>${esc(it.website.replace(/^https?:\/\//, "").slice(0, 34))}</span></div>` : ""}`;
     if (m.kind === "champion") return `<b>${esc(it.name)}</b><div class="row"><span>Weltmarktführer · ${esc(it.branche)}</span><span>${esc(it.town)}</span></div><div class="row"><span>Beschäftigte</span><span>${fmtShort(it.employees)}</span></div><div class="row"><span>Umsatz</span><span>${fmtShort(it.revenue)} €</span></div><div class="row"><span>Quelle</span><span>Weltmarktführer-Index</span></div>`;
     if (m.kind === "institute") return `<b>${esc(it.name)}</b><div class="row"><span>${esc(this.app.research.kinds[it.kind] ?? "Forschung")}</span><span>${esc(city)}</span></div>${it.desc ? `<div class="row"><span>${esc(it.desc)}</span></div>` : ""}`;
     if (m.kind === "stop") return `<b>${esc(it.name)}</b><div class="row"><span>${it.mode === "s" ? "S-Bahn" : "Stadtbahn"}${city ? " · " + esc(city) : ""}</span></div><div class="badges">${this.transit.badges(it)}</div>`;
-    if (m.kind === "site") return `<b>${esc(it.name)}</b><div class="row"><span>${esc(it.sub)}</span><span>${esc(it.value)}</span></div>`;
+    if (m.kind === "site") return `<b>${esc(it.name)}</b><div class="row"><span>${esc(it.sub)}</span><span>${esc(it.value ?? city)}</span></div>` +
+      (it.link ? `<div class="row"><span>${esc(it.link.label)}</span><span>${esc(it.link.url.replace(/^https?:\/\//, "").slice(0, 34))}</span></div>` : "");
     return "";
   }
 
@@ -346,7 +344,6 @@ export class Layers {
     for (const m of this.app.region.mdb ?? []) out.push({ label: m.name, sub: `MdB, WK ${m.wk} ${this.app.region.wahlkreise[m.wk] ?? ""}`, go: () => { const c = this.app.cities.find(c => c.wahlkreise?.includes(m.wk)); if (c) this.app.openCity(c, { tab: "politics" }); }, score: 1e5 });
     for (const c of this.champions) out.push({ label: c.name, sub: `Weltmarktführer · ${c.town}`, go: goTo("champions", c, 1.8), score: 4e5 });
     for (const i of this.institutes) out.push({ label: i.short === i.name ? i.name : `${i.short} – ${i.name}`, sub: this.app.research.kinds[i.kind] ?? "Forschung", go: goTo("research", i, 2), score: 4e5 });
-    for (const st of this.app.startups?.items ?? []) out.push({ label: st.name, sub: this.app.startups.kinds[st.kind], go: goTo("startups", st, 2.2), score: 2 });
     for (const s of this.transit?.stops ?? []) out.push({ label: s.name, sub: (s.mode === "s" ? "S-Bahn · " : "Stadtbahn · ") + this.transit.linesOf(s).map(l => l.ref).join(" "), go: goTo("transit", s, 2.4), score: 1.5 });
     for (const s of this.app.infrastructure?.stations ?? []) if (s.kind !== "halt") out.push({ label: s.name, sub: "Bahnhof", go: () => { this.app.cam.flyTo(s.x, s.y, 2.4); this.app.request(); }, score: 1 });
     for (const l of this.ext) for (const s of l.sites) out.push({ label: s.name, sub: [l.label, this.app.byId.get(s.city)?.name].filter(Boolean).join(" · "), go: goTo(l.id, s, 2), score: 3 });

@@ -6,6 +6,7 @@ import { createData, openData } from "../../site/js/core/data.js";
 import { installPlugins } from "../../site/js/core/plugins.js";
 import regionalplan from "../../site/js/features/regionalplan.js";
 import militaer from "../../site/js/features/militaer.js";
+import gruenderorte from "../../site/js/features/gruenderorte.js";
 import { ART } from "../../site/js/sprites.js";
 
 const manifest = { files: {
@@ -85,6 +86,30 @@ test("militaer: Ebene aus den echten Daten, fehlende Angaben entfallen", async (
   assert.equal(patch.flag, "us");
   const pol = l.sites.find(s => s.name.startsWith("Polizeipräsidium"));
   assert.deepEqual([pol.sub, pol.flag], ["Betreiber k. A.", null], "kein geratener Betreiber");
+});
+
+test("plugins: Sätze für Berater nur für bekannte Figuren", () => quiet(async ({ errors }) => {
+  const r = await installPlugins([plugin("a", api => api.fact("wirtschaftsfoerderung", "Satz")), plugin("b", api => api.fact("koch", "x")), plugin("c", api => api.fact("wirtschaftsfoerderung"))], {});
+  assert.deepEqual(r.facts("wirtschaftsfoerderung"), ["Satz"]);
+  assert.equal(errors.callCount(), 2);
+}));
+
+test("gruenderorte: Ebene aus den echten Daten, Motiv je Art, Link nur wenn vorhanden", async () => {
+  const real = JSON.parse(readFileSync(new URL("../../site/data/startups.json", import.meta.url)));
+  const r = await installPlugins([async () => ({ default: gruenderorte })], { load: async () => real });
+  const [l] = r.layers();
+  assert.deepEqual([l.id, l.on, l.sites.length], ["startups", false, real.items.length]);
+  assert.ok(l.sites.every(s => ART[s.sprite] && s.sub && s.city));
+  const by = n => l.sites.find(s => s.name === n);
+  assert.deepEqual(by("Coworking0711").link, { label: "Website", url: "https://www.coworking0711.de" });
+  assert.deepEqual([by("Coworking0711").sprite, by("Makerspace Universum").sprite], ["office", "maker"]);
+  assert.equal(by("Technologiepark").link, null);
+  assert.ok(r.facts("wirtschaftsfoerderung")[0].startsWith(`${real.items.length} `));
+});
+
+test("Wunder: Gründungsjahr ohne führende Null", () => {
+  const { wonders } = JSON.parse(readFileSync(new URL("../../site/data/wonders.json", import.meta.url)));
+  for (const w of wonders) if (w.metrics.inception != null) assert.match(w.metrics.inception, /^-?[1-9]\d*$/, w.name);
 });
 
 test("regionalplan: Quelle je Stufe, 0 ha und fehlende Gemeinden ohne Text", async () => {

@@ -396,12 +396,10 @@ const BY_SHORT = {
 const BY_KIND = { landmark: "palace", museum: "museum", leisure: "garden", natural: "mountain", science: "university", company: "factory" };
 const BY_RES = { thermal: "powerplant", hydro: "hydro", solar: "solar", mastr_solar: "solar", quarry: "quarry", mineral: "spring", wine: "vineyard",
   orchard: "orchard", mastr_wind: "wind", mastr_bio: "biogas", mastr_storage: "battery" };
-const BY_STARTUP = { incubator: "incubator", innovation: "incubator", coworking: "office", maker: "maker" };
 
 export function motifOf(kind, it) {
   if (kind === "wonder") return BY_SHORT[it.short] || BY_KIND[it.kind] || "museum";
   if (kind === "resource") return BY_RES[it.type] || "factory";
-  if (kind === "startup") return BY_STARTUP[it.kind] || "office";
   if (kind === "site") return ART[it.sprite] ? it.sprite : "museum";   // Orte aus Erweiterungen
   if (kind === "airport") return "airport";
   if (kind === "champion") return "champion";
