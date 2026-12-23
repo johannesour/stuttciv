@@ -2,7 +2,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync, existsSync } from "node:fs";
-import { ART, motifOf } from "../../site/js/sprites.js";
 
 const D = new URL("../../site/data/", import.meta.url);
 const L = n => JSON.parse(readFileSync(new URL(n + ".json", D)));
@@ -70,9 +69,8 @@ test("Transit: Linienfarben sind Hex-Werte, Segmente verweisen auf gültige Lini
   for (const s of t.stops) for (const i of s.l) assert.ok(t.lines[i], s.name);
 });
 
-test("Forschung und Weltmarktführer: Motive vorhanden, keine Dubletten", () => {
+test("Forschung und Weltmarktführer: Koordinaten vorhanden, keine Dubletten", () => {
   const r = L("research");
-  for (const it of r.institutes) assert.ok(ART[motifOf("institute", it)], it.name);
   const names = r.champions.map(c => c.name);
   assert.equal(new Set(names).size, names.length);
   assert.equal(r.champions.length, 42);

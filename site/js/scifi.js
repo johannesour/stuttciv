@@ -27,8 +27,6 @@ const SIGNALS = [
   { id: "flow", label: "Transitströme", hint: "Pendler", on: true },
   { id: "lbl", label: "Kolonie-Kennungen", hint: "Namen", on: true },
   { id: "wonders", label: "Wunder", hint: "Bauwerke, Museen, Natur", on: true },
-  { id: "champions", label: "Weltmarktführer", hint: "Weltmarktführer-Index, 42 Firmen", on: true },
-  { id: "research", label: "Forschung", hint: "Fraunhofer, MPI, DLR, Industrie-F&E", on: true },
   { id: "resources", label: "Ressourcen", hint: "Kraftwerke, Wein, Quellen", on: false },
   { id: "transport", label: "Verkehr", hint: "Bahn, Autobahn, Flughafen", on: false },
 ];
@@ -206,16 +204,7 @@ export class SciFi {
     for (const w of d.wonders?.wonders || []) out.push({ layer: "wonders", kind: "wonder", ref: w, name: w.name, sub: w.kind_label, x: w.x, y: w.y, cell: w.cell ?? cellOf(w.x, w.y), color: WONDER_COLOR[w.kind] || "#ffd37a", city: w.city });
     const rt = new Map((d.resources?.types || []).map(t => [t.id, t]));
     for (const r of d.resources?.items || []) { const t = rt.get(r.type); out.push({ layer: "resources", kind: "resource", ref: r, type: t, name: r.name || t?.name, sub: t?.name, x: r.x, y: r.y, cell: cellOf(r.x, r.y), color: t?.color || "#7fd3d6", city: r.city }); }
-    const wonders = d.wonders?.wonders || [], wIds = new Set(wonders.map(w => w.id));
-    const token = s => s.toLowerCase().split(/[\s,.()]+/).filter(t => t.length >= 4 && !["group", "holding", "gmbh"].includes(t));
-    this.wmfOf = new Map();
-    for (const c of d.research?.champions || []) {
-      const w = wonders.find(w => w.kind === "company" && token(c.name).some(t => w.name.toLowerCase().includes(t)));
-      if (w) { this.wmfOf.set(w.id, c); continue; }
-      out.push({ layer: "champions", kind: "champion", ref: c, name: c.name, sub: `Weltmarktführer · ${c.branche}`, x: c.x, y: c.y, cell: cellOf(c.x, c.y), color: "#ffcf4a", city: c.city });
-    }
-    for (const i of d.research?.institutes || []) if (!wIds.has(i.id)) out.push({ layer: "research", kind: "institute", ref: i, name: i.short, sub: d.research.kinds?.[i.kind] || "Forschung", x: i.x, y: i.y, cell: cellOf(i.x, i.y), color: "#7fc8ff", city: i.city });
-    for (const l of this.ext) for (const s of l.sites) out.push({ layer: l.id, kind: "site", ref: s, name: s.name, sub: s.sub || l.label, x: s.x, y: s.y, cell: cellOf(s.x, s.y), color: safeColor(s.color.scifi), city: s.city });
+    for (const l of this.ext) for (const s of l.sites) out.push({ layer: l.id, kind: "site", ref: s, name: s.short ?? s.name, sub: s.sub || l.label, x: s.x, y: s.y, cell: cellOf(s.x, s.y), color: safeColor(s.color.scifi), city: s.city });
     for (const a of d.infrastructure?.airports || []) out.push({ layer: "transport", kind: "airport", ref: a, name: a.name, sub: "Flughafen", x: a.x, y: a.y, cell: cellOf(a.x, a.y), color: "#ffffff", city: a.city, big: true });
     for (const p of d.infrastructure?.ports || []) out.push({ layer: "transport", kind: "port", ref: p, name: p.name, sub: p.type || "Hafen", x: p.x, y: p.y, cell: cellOf(p.x, p.y), color: "#ffffff", city: p.city, big: true });
     this.sites = out;
@@ -410,7 +399,7 @@ export class SciFi {
       }
     }
   }
-  siteSize(s) { const f = Math.max(.65, Math.min(1.6, .55 + this.cam.z * .55)); return (s.big || s.layer === "wonders" ? 36 : s.layer === "champions" ? (s.ref.employees > 10000 ? 34 : 30) : s.layer === "resources" ? 26 : 30) * f; }
+  siteSize(s) { const f = Math.max(.65, Math.min(1.6, .55 + this.cam.z * .55)); return (s.big || s.layer === "wonders" ? 36 : s.layer === "resources" ? 26 : s.ref.size?.scifi ?? 30) * f; }
   drawSites(t) {
     const ctx = this.ctx, z = this.cam.z, placed = [];
     const list = this.visibleSites().filter(s => s.layer !== "resources" || s.big || z >= .3);
@@ -520,7 +509,7 @@ export class SciFi {
     el.querySelector(`[aria-pressed="true"]`)?.scrollIntoView({ block: "center" });
   }
   buildToggles() {
-    const avail = { champions: this.d.research?.champions?.length, research: this.d.research?.institutes?.length, transit: this.transit, flow: this.routes.length, lbl: 1, wonders: this.d.wonders, resources: this.d.resources, transport: this.d.infrastructure, ...Object.fromEntries(this.ext.map(l => [l.id, 1])) };
+    const avail = { transit: this.transit, flow: this.routes.length, lbl: 1, wonders: this.d.wonders, resources: this.d.resources, transport: this.d.infrastructure, ...Object.fromEntries(this.ext.map(l => [l.id, 1])) };
     const box = this.q(".toggles");
     box.innerHTML = this.signals.filter(s => avail[s.id]).map(s => `<label><input type="checkbox" data-t="${esc(s.id)}" ${this.sig[s.id] ? "checked" : ""}><span>${esc(s.label)}<small>${esc(s.hint)}</small></span></label>`).join("");
     box.addEventListener("change", e => {
@@ -628,28 +617,22 @@ export class SciFi {
   }
   showSite(s) {
     const r = s.ref, c = this.cityById.get(s.city), rows = [];
-    if (s.kind === "champion") {
-      rows.push(["Branche", r.branche], ["Stammsitz", r.town], ["Beschäftigte", N0(r.employees)], ["Umsatz", `${N2(r.revenue / 1e9)} Mrd. €`], ["Quelle", "Weltmarktführer-Index DACH"]);
-    } else if (s.kind === "institute") {
-      if (r.name !== r.short) rows.push(["Einrichtung", r.name]);
+    if (s.kind === "wonder") {
       if (r.desc) rows.push(["Beschreibung", r.desc]);
-    } else if (s.kind === "wonder") {
-      if (r.desc) rows.push(["Beschreibung", r.desc]);
-      const wmf = this.wmfOf.get(r.id); if (wmf) rows.push(["Weltmarktführer", `${wmf.branche} (Weltmarktführer-Index)`]);
+      for (const b of this.hooks.registry?.badges("wonder", r) ?? []) rows.push([b.name, b.title ? `${b.label} (${b.title})` : b.label]);
       for (const f of wonderFacts(r)) rows.push([f.label, f.year ? `${f.value} (${f.year})` : f.value]);
     } else if (s.kind === "resource") {
       if (r.value != null) rows.push(["Leistung", `${N1(r.value)} ${esc(r.unit || s.type?.unit || "")}`]);
       if (r.detail) rows.push(["Details", r.detail]);
       if (s.type?.description) rows.push(["Typ", s.type.description]);
-    } else if (s.kind === "site") {
-      rows.push(...(r.rows ?? []));
-      if (r.link) rows.push([r.link.label, r.link.url.replace(/^https?:\/\//, ""), r.link.url]);
-    } else if (s.kind === "airport") rows.push(["Klasse", r.hub === "international" ? "Internationaler Flughafen" : r.hub || "Flughafen"]);
+    } else if (s.kind === "site") rows.push(...(r.rows ?? []));
+    else if (s.kind === "airport") rows.push(["Klasse", r.hub === "international" ? "Internationaler Flughafen" : r.hub || "Flughafen"]);
     else if (s.kind === "port") rows.push(["Typ", r.type || "Hafen"]);
+    const links = r.links ?? [["Wikipedia", r.wikipedia], ["Website", r.website]].filter(([, url]) => url).map(([label, url]) => ({ label, url }));
     this.openDossier(`<div class="class" style="color:${s.color}">SIGNATUR · ${esc((s.sub || "").toUpperCase())}</div>
       <h1>${esc(s.name)}</h1><div class="sub">${c ? `KOLONIE <button type="button" class="lnk" data-city="${c.id}">${esc(c.name.toUpperCase())}</button>` : ""}</div>
-      ${rows.map(([a, b, url]) => `<div class="cmd"><span>${esc(a)}</span><span>${url ? `<a href="${safeUrl(url)}" target="_blank" rel="noopener">${esc(b)}</a>` : esc(b)}</span></div>`).join("")}
-      <div class="acts">${r.profile ? `<a href="${safeUrl(r.profile)}" target="_blank" rel="noopener">Index-Profil ▸</a>` : ""}${r.wikipedia ? `<a href="${safeUrl(r.wikipedia)}" target="_blank" rel="noopener">Wikipedia ▸</a>` : ""}${r.website ? `<a href="${safeUrl(r.website)}" target="_blank" rel="noopener">Website ▸</a>` : ""}</div>`, "site", s);
+      ${rows.map(([a, b]) => `<div class="cmd"><span>${esc(a)}</span><span>${esc(b)}</span></div>`).join("")}
+      <div class="acts">${links.map(l => `<a href="${safeUrl(l.url)}" target="_blank" rel="noopener">${esc(l.label)} ▸</a>`).join("")}</div>`, "site", s);
   }
   showStop(st) {
     const c = this.cityById.get(st.city), lines = this.transit.linesOf(st);
@@ -716,7 +699,7 @@ export class SciFi {
       ...this.cities.map(c => ({ label: c.name, sub: `KOLONIE · ${N0(c.population)}`, go: () => this.focusCity(c), score: c.population })),
       ...this.kreise.map((k, i) => ({ label: k.name, sub: "SEKTOR", go: () => this.showSector(i), score: 1e7 })),
       ...(this.transit?.stops || []).map(st => ({ label: st.name, sub: (st.mode === "s" ? "S-BAHN " : "STADTBAHN ") + this.transit.linesOf(st).map(l => l.ref).join(" "), go: () => { this.sig.transit = true; this.syncToggles(); this.flyTo(st.x, PY(st.y, this.H[this.grid.cellAt(st.x, st.y)] || 0), Math.max(this.cam.z, 1.6)); this.showStop(st); }, score: 1 })),
-      ...this.sites.filter(s => ["wonders", "transport", "champions", "research"].includes(s.layer) || s.kind === "site").map(s => ({ label: s.name, sub: (s.sub || "").toUpperCase(), go: () => { this.sig[s.layer] = true; this.syncToggles(); this.flyTo(...this.siteBase(s), Math.max(this.cam.z, 1.3)); this.showSite(s); }, score: 0 })),
+      ...this.sites.filter(s => ["wonders", "transport"].includes(s.layer) || s.kind === "site").map(s => ({ label: s.name, sub: (s.sub || "").toUpperCase(), go: () => { this.sig[s.layer] = true; this.syncToggles(); this.flyTo(...this.siteBase(s), Math.max(this.cam.z, 1.3)); this.showSite(s); }, score: 0 })),
     ];
     this.searchItems = search(pool, q, 8);
     this.searchIdx = 0; this.renderSearch();
@@ -784,7 +767,8 @@ export class SciFi {
       if (e.key === "Enter") this.pickSearch(this.searchIdx);
     });
     box.querySelector("ul").addEventListener("pointerdown", e => { const li = e.target.closest("li[data-i]"); if (li) { e.preventDefault(); this.pickSearch(+li.dataset.i); } });
-    inp.addEventListener("blur", () => setTimeout(() => this.closeSearch(), 150));
+    // Verzögert, damit Klicks in der Liste ankommen. Wurde die Suche inzwischen neu geöffnet, bleibt sie offen.
+    inp.addEventListener("blur", () => setTimeout(() => { if (document.activeElement !== inp) this.closeSearch(); }, 150));
   }
   bindInput() {
     const cvs = this.cvs, cam = this.cam, pts = new Map();

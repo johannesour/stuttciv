@@ -97,7 +97,7 @@ async function boot() {
   // Look-Umschalter: Civ ⟷ Sci-Fi. Kamera, Auswahl und Linse wandern mit.
   sf = new SciFi(document.getElementById("scifi"),
     { world, cities, region, kreise, commuters: extra.commuters, lenses: extra.lenses, wonders: extra.wonders, resources: extra.resources,
-      infrastructure: extra.infrastructure, sources: extra.sources, transit: extra.transit, research: extra.research },
+      infrastructure: extra.infrastructure, sources: extra.sources, transit: extra.transit },
     { app, store, registry, modals, share: () => app.share(), toCiv: () => setLook("civ") });
   const sw = document.getElementById("look-switch"), brand = document.getElementById("brand");
   const setLook = (next, meta) => store.set({ look: next }, meta);

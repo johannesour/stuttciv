@@ -10,8 +10,6 @@ const LAYERS = [
   { id: "resources", label: "Ressourcen", ic: "gem", on: true },
   { id: "transit", label: "S- & U-Bahn", ic: "train", on: true },
   { id: "transport", label: "Verkehr", ic: "car", on: true },
-  { id: "champions", label: "Weltmarktführer", ic: "gold", on: true },
-  { id: "research", label: "Forschung", ic: "sci", on: true },
   { id: "commuters", label: "Pendler", ic: "route", on: false },
 ];
 
@@ -48,16 +46,6 @@ export class Layers {
     this.hits = [];
     this.resTypes = new Map((app.resources?.types ?? []).map(t => [t.id, t]));
     this.transit = app.transit ? new Transit(app.transit) : null;
-    // Doppelungen mit Wundern vermeiden: gleiche Wikidata-ID bzw. gleicher Firmenname
-    const wonders = app.wonders?.wonders ?? [], wIds = new Set(wonders.map(w => w.id));
-    const token = s => s.toLowerCase().split(/[\s,.()]+/).filter(t => t.length >= 4 && !["group", "holding", "gmbh"].includes(t));
-    this.wmfOf = new Map();
-    this.champions = (app.research?.champions ?? []).filter(c => {
-      const w = wonders.find(w => w.kind === "company" && token(c.name).some(t => w.name.toLowerCase().includes(t)));
-      if (w) { this.wmfOf.set(w.id, c); return false; }
-      return true;
-    });
-    this.institutes = (app.research?.institutes ?? []).filter(i => !wIds.has(i.id));
     this.prepare();
     this.renderToggles();
   }
@@ -67,7 +55,7 @@ export class Layers {
 
   available(id) {
     const a = this.app;
-    return { wonders: a.wonders, resources: a.resources, transport: a.infrastructure, transit: a.transit, champions: a.research?.champions?.length, research: a.research?.institutes?.length, commuters: a.commuters }[id] ?? this.ext.some(l => l.id === id);
+    return { wonders: a.wonders, resources: a.resources, transport: a.infrastructure, transit: a.transit, commuters: a.commuters }[id] ?? this.ext.some(l => l.id === id);
   }
 
   renderToggles() {
@@ -133,9 +121,7 @@ export class Layers {
       for (const a of app.infrastructure.airports) items.push({ kind: "airport", it: a, glyph: "airport", color: "#efe6cf", r: 12, label: z > .5 ? "Flughafen" : null });
       for (const p of app.infrastructure.ports) if (z > .45) items.push({ kind: "port", it: p, glyph: "port", color: "#5aa9e6", r: 9, label: z > 1 ? p.name : null });
     }
-    if (this.state.champions) for (const c of this.champions) if (z > .22) items.push({ kind: "champion", it: c, color: "#e8b923", r: c.employees > 10000 ? 11 : 9.5, label: z > 1 ? c.name : null });
-    if (this.state.research) for (const i of this.institutes) if (z > .3) items.push({ kind: "institute", it: i, color: "#7fc8ff", r: i.kind === "industry" || i.kind === "dlr" ? 10.5 : 9, label: z > 1.1 ? i.short : null });
-    for (const l of this.ext) if (this.state[l.id] && z > (l.minZoom ?? .3)) for (const s of l.sites) items.push({ kind: "site", it: s, color: s.color.civ, r: 8, label: z > 1.2 ? s.name : null });
+    for (const l of this.ext) if (this.state[l.id] && z > (l.minZoom ?? .3)) for (const s of l.sites) items.push({ kind: "site", it: s, color: s.color.civ, r: s.size?.civ ?? 8, label: z > (l.labelZoom ?? 1.2) ? s.short ?? s.name : null });
     this.drawSprites(ctx, items, info);
   }
 
@@ -305,9 +291,9 @@ export class Layers {
     if (m.kind === "wonder") {
       const met = it.metrics ?? {};
       const row = (l, v) => v ? `<div class="row"><span>${l}</span><span>${v}</span></div>` : "";
-      const wmf = this.wmfOf.get(it.id);
+      const badges = this.app.registry?.badges("wonder", it) ?? [];
       return `<b>${esc(it.name)}</b><div class="row"><span>${esc(it.kind_label)}</span><span>${esc(city)}</span></div>` +
-        (wmf ? `<div class="row"><span>Weltmarktführer</span><span>${esc(wmf.branche)}</span></div>` : "") +
+        badges.map(b => `<div class="row"><span>${esc(b.name)}</span><span>${esc(b.label)}</span></div>`).join("") +
         row("Beschäftigte", met.employees && `${fmtShort(met.employees.value)}${met.employees.year ? " (" + met.employees.year + ")" : ""}`) +
         row("Studierende", met.students && `${fmtShort(met.students.value)}${met.students.year ? " (" + met.students.year + ")" : ""}`) +
         row("Besucher", met.visitors && `${fmtShort(met.visitors.value)} (${met.visitors.year})`) +
@@ -319,11 +305,9 @@ export class Layers {
     }
     if (m.kind === "airport") return `<b>${esc(it.name)}</b><div class="row"><span>Verkehrsflughafen (STR)</span><span>${esc(city)}</span></div>`;
     if (m.kind === "port") return `<b>${esc(it.name)}</b><div class="row"><span>${esc(it.type)}</span><span>${esc(city)}</span></div>`;
-    if (m.kind === "champion") return `<b>${esc(it.name)}</b><div class="row"><span>Weltmarktführer · ${esc(it.branche)}</span><span>${esc(it.town)}</span></div><div class="row"><span>Beschäftigte</span><span>${fmtShort(it.employees)}</span></div><div class="row"><span>Umsatz</span><span>${fmtShort(it.revenue)} €</span></div><div class="row"><span>Quelle</span><span>Weltmarktführer-Index</span></div>`;
-    if (m.kind === "institute") return `<b>${esc(it.name)}</b><div class="row"><span>${esc(this.app.research.kinds[it.kind] ?? "Forschung")}</span><span>${esc(city)}</span></div>${it.desc ? `<div class="row"><span>${esc(it.desc)}</span></div>` : ""}`;
     if (m.kind === "stop") return `<b>${esc(it.name)}</b><div class="row"><span>${it.mode === "s" ? "S-Bahn" : "Stadtbahn"}${city ? " · " + esc(city) : ""}</span></div><div class="badges">${this.transit.badges(it)}</div>`;
     if (m.kind === "site") return `<b>${esc(it.name)}</b><div class="row"><span>${esc(it.sub)}</span><span>${esc(it.value ?? city)}</span></div>` +
-      (it.link ? `<div class="row"><span>${esc(it.link.label)}</span><span>${esc(it.link.url.replace(/^https?:\/\//, "").slice(0, 34))}</span></div>` : "");
+      (it.tip ?? []).map(([a, b]) => `<div class="row"><span>${esc(a)}</span>${b == null ? "" : `<span>${esc(b)}</span>`}</div>`).join("");
     return "";
   }
 
@@ -342,11 +326,9 @@ export class Layers {
     for (const c of this.app.cities) if (c.mayor && !c.mayor.vacant) out.push({ label: c.mayor.name, sub: `${c.mayor.title} ${c.name}`, go: () => this.app.openCity(c), score: 2e5 });
     for (const k of this.app.kreise) if (k.landrat) out.push({ label: k.landrat.name, sub: `${k.landrat.title} ${k.name}`, go: () => this.app.openKreis(this.app.kreise.indexOf(k)), score: 3e5 });
     for (const m of this.app.region.mdb ?? []) out.push({ label: m.name, sub: `MdB, WK ${m.wk} ${this.app.region.wahlkreise[m.wk] ?? ""}`, go: () => { const c = this.app.cities.find(c => c.wahlkreise?.includes(m.wk)); if (c) this.app.openCity(c, { tab: "politics" }); }, score: 1e5 });
-    for (const c of this.champions) out.push({ label: c.name, sub: `Weltmarktführer · ${c.town}`, go: goTo("champions", c, 1.8), score: 4e5 });
-    for (const i of this.institutes) out.push({ label: i.short === i.name ? i.name : `${i.short} – ${i.name}`, sub: this.app.research.kinds[i.kind] ?? "Forschung", go: goTo("research", i, 2), score: 4e5 });
     for (const s of this.transit?.stops ?? []) out.push({ label: s.name, sub: (s.mode === "s" ? "S-Bahn · " : "Stadtbahn · ") + this.transit.linesOf(s).map(l => l.ref).join(" "), go: goTo("transit", s, 2.4), score: 1.5 });
     for (const s of this.app.infrastructure?.stations ?? []) if (s.kind !== "halt") out.push({ label: s.name, sub: "Bahnhof", go: () => { this.app.cam.flyTo(s.x, s.y, 2.4); this.app.request(); }, score: 1 });
-    for (const l of this.ext) for (const s of l.sites) out.push({ label: s.name, sub: [l.label, this.app.byId.get(s.city)?.name].filter(Boolean).join(" · "), go: goTo(l.id, s, 2), score: 3 });
+    for (const l of this.ext) for (const s of l.sites) out.push({ label: s.short && s.short !== s.name ? `${s.short} – ${s.name}` : s.name, sub: [l.label, this.app.byId.get(s.city)?.name].filter(Boolean).join(" · "), go: goTo(l.id, s, 2), score: l.score ?? 3 });
     return out;
   }
 }

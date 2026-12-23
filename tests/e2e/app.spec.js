@@ -221,8 +221,39 @@ test.describe("Civ-Look", () => {
     await page.locator('#scifi [data-tool="search"]').click();
     await page.locator("#scifi .sf-search input").fill("Coworking0711");
     await page.locator("#scifi .sf-search li").first().click();
-    await expect(page.locator("#scifi .sf-dossier").getByRole("link", { name: "www.coworking0711.de" })).toHaveAttribute("href", "https://www.coworking0711.de");
+    await expect(page.locator("#scifi .sf-dossier").getByRole("link", { name: "Website" })).toHaveAttribute("href", "https://www.coworking0711.de");
     await expect(page.locator('#scifi .toggles input[data-t="startups"]')).toBeChecked();
+  });
+
+  test("Weltmarktführer und Forschung: Suche, Tooltip, Dossier und Kennzeichen am Wunder", async ({ page }) => {
+    await open(page);
+    if (isMobile(page)) await page.locator("#topbar .search svg").click();
+    await page.locator("#search-input").fill("EMAG");
+    await page.locator("#search-results li", { hasText: "Weltmarktführer" }).first().click();
+    const tip = name => page.evaluate(n => {
+      const L = window.__stuttciv.app.layers, h = L.hits.find(h => h.m.it.name === n);
+      return h ? L.tooltip(h.m) : "";
+    }, name);
+    await expect.poll(() => tip("EMAG")).toMatch(/Salach.*Beschäftigte.*2,5 Tsd\..*Umsatz.*496,0 Mio\. €.*Weltmarktführer-Index/);
+    // Bosch steht als Wunder auf der Karte und trägt dort das Kennzeichen
+    expect(await page.evaluate(() => {
+      const a = window.__stuttciv.app;
+      return a.layers.tooltip({ kind: "wonder", it: a.wonders.wonders.find(w => w.name === "Robert Bosch") });
+    })).toContain("Weltmarktführer");
+    await page.locator('#look-switch [data-look="scifi"]').click();
+    const find = async q => {
+      await page.locator('#scifi [data-tool="search"]').click();
+      await page.locator("#scifi .sf-search input").fill(q);
+      await page.locator("#scifi .sf-search li").first().click();
+    };
+    const d = page.locator("#scifi .sf-dossier");
+    await find("EMAG");
+    await expect(d).toContainText("0,50 Mrd. €");
+    await expect(d.getByRole("link", { name: "Index-Profil" })).toHaveAttribute("href", /^https:\/\/www\.weltmarktfuehrerindex\.de\//);
+    await find("ZSW");
+    await expect(d).toContainText("Zentrum für Sonnenenergie");
+    await find("Robert Bosch");
+    await expect(d).toContainText("(Weltmarktführer-Index)");
   });
 
   test("Sci-Fi-Dossier zeigt Kennzahlen eines Wunders lesbar", async ({ page }) => {

@@ -402,8 +402,6 @@ export function motifOf(kind, it) {
   if (kind === "resource") return BY_RES[it.type] || "factory";
   if (kind === "site") return ART[it.sprite] ? it.sprite : "museum";   // Orte aus Erweiterungen
   if (kind === "airport") return "airport";
-  if (kind === "champion") return "champion";
-  if (kind === "institute") return it.kind === "dlr" ? "aerospace" : it.kind === "hpc" ? "datacenter" : /WINSENT/.test(it.short) ? "wind" : it.kind === "industry" ? "hq" : "lab";
   if (kind === "port") return "port";
   return "museum";
 }

@@ -10,7 +10,7 @@ Neue Dateien ohne Eintrag hier gelten als start.
 from common import OUT, write_json
 
 CORE = {"world", "cities", "kreise", "region"}
-FEATURE = {"regionalplan", "military", "startups"}
+FEATURE = {"regionalplan", "military", "startups", "research"}
 
 
 def when(name):

@@ -3,27 +3,31 @@
 //   export default {
 //     id: "regionalplan",
 //     data: ["regionalplan"],              // Dateien aus dem Manifest, vor install() geladen
+//     optional: ["wonders"],               // ebenso, fehlt eine davon, kommt sie als null an
 //     install(api, { regionalplan }) { … }
 //   };
 //
-// api.badge(panel, obj => Badge | null)      Kennzeichen am Kopf eines Panels
+// api.badge(panel, obj => Badge | null)      Kennzeichen am Kopf eines Panels, bei "wonder" eine Zeile in Tooltip (Civ) und Dossier (Sci-Fi)
 //   Badge:   { name, label, title?, source? }
 // api.section(panel, { tab, build: obj => Section | null })
 //   Section: { title, note?, items: [{ label, share, color } | { text }], sources?: [Quellen-IDs] }
 //   share ist ein Anteil 0…1.
 // api.fact(advisor, text)                    Satz für eine Figur im Berater-Dialog
-// api.layer({ id, label, icon, hint, on, minZoom?, sites: [Site] })      zuschaltbare Ebene mit Orten
+// api.layer({ id, label, icon, hint, on, minZoom?, labelZoom?, score?, sites: [Site] })      zuschaltbare Ebene mit Orten
 //   icon: Name aus icons.js (Civ), hint: Unterzeile des Schalters (Sci-Fi), on: beim Start sichtbar?,
-//   minZoom: ab welchem Zoom die Orte in Civ erscheinen (sonst 0.3)
-//   Site:    { name, x, y, city?, sub?, value?, rows?: [[Bezeichnung, Wert]], link?: { label, url }, sprite, flag?, color: { civ, scifi } }
+//   minZoom: ab welchem Zoom die Orte in Civ erscheinen (sonst 0.3), labelZoom: ab wann mit Namen (sonst 1.2),
+//   score: Rang in der Civ-Suche (sonst 3, Städte zählen mit ihrer Einwohnerzahl)
+//   Site:    { name, short?, x, y, city?, sub?, value?, tip?: [[Bezeichnung, Wert?]], rows?: [[Bezeichnung, Wert]], links?: [{ label, url }],
+//              sprite, flag?, size?: { civ, scifi }, color: { civ, scifi } }
+//   short beschriftet den Ort auf der Karte und im Sci-Fi-Dossier, size ist der Radius in Civ (sonst 8) und die Breite in Sci-Fi (sonst 30).
 //   x/y sind Weltkoordinaten, city die Gemeinde-ID, sprite ein Motiv aus sprites.js, flag dort die Flagge ("us", "de", sonst neutral).
-//   Der Kern zeichnet die Orte, zeigt sub, value (sonst die Gemeinde) und link im Tooltip, rows und link im Sci-Fi-Dossier
+//   Der Kern zeichnet die Orte, zeigt sub, value (sonst die Gemeinde) und tip im Tooltip, rows und links im Sci-Fi-Dossier
 //   und nimmt sie in die Suche auf. Verlinkt werden nur http(s)-Adressen.
 //
 // Beiträge sind reine Daten, kein HTML: Civ und Sci-Fi zeichnen sie im eigenen Stil und maskieren alle Texte.
-// Bisher gibt es das Panel "city" und die Figur "wirtschaftsfoerderung". Fehlt eine Erweiterung oder wirft sie, läuft der Rest weiter.
+// Bisher gibt es die Panels "city" und "wonder" (nur Kennzeichen) und die Figur "wirtschaftsfoerderung". Fehlt eine Erweiterung oder wirft sie, läuft der Rest weiter.
 
-const PANELS = ["city"], ADVISORS = ["wirtschaftsfoerderung"];
+const PANELS = { badge: ["city", "wonder"], section: ["city"] }, ADVISORS = ["wirtschaftsfoerderung"];
 
 export function createRegistry() {
   const badges = [], sections = [], layers = [], facts = [], installed = [];
@@ -31,13 +35,13 @@ export function createRegistry() {
   // Beiträge erst sammeln und nach erfolgreichem install() übernehmen, damit nichts Halbes stehen bleibt
   function collect(id) {
     const own = { badges: [], sections: [], layers: [], facts: [] };
-    const check = (panel, fn) => {
-      if (!PANELS.includes(panel)) throw new Error(`unbekanntes Panel „${panel}“`);
+    const check = (kind, panel, fn) => {
+      if (!PANELS[kind].includes(panel)) throw new Error(`unbekanntes Panel „${panel}“`);
       if (typeof fn !== "function") throw new Error("Funktion fehlt");
     };
     const api = Object.freeze({
-      badge(panel, build) { check(panel, build); own.badges.push({ id, panel, build }); },
-      section(panel, { tab, build }) { check(panel, build); own.sections.push({ id, panel, tab, build }); },
+      badge(panel, build) { check("badge", panel, build); own.badges.push({ id, panel, build }); },
+      section(panel, { tab, build }) { check("section", panel, build); own.sections.push({ id, panel, tab, build }); },
       fact(advisor, text) {
         if (!ADVISORS.includes(advisor)) throw new Error(`unbekannte Figur „${advisor}“`);
         if (typeof text !== "string" || !text) throw new Error("Text fehlt");
@@ -75,8 +79,9 @@ export async function installPlugins(loaders, data) {
     try {
       const plugin = (await loader()).default;
       id = plugin.id;
-      const names = plugin.data ?? [], values = await Promise.all(names.map(n => data.load(n)));
-      return { plugin, files: Object.fromEntries(names.map((n, i) => [n, values[i]])) };
+      const get = (names = [], load) => Promise.all(names.map(async n => [n, await load(n)]));
+      const files = await Promise.all([get(plugin.data, n => data.load(n)), get(plugin.optional, n => data.load(n).catch(() => null))]);
+      return { plugin, files: Object.fromEntries(files.flat()) };
     } catch (e) { console.warn(`Erweiterung ${id} nicht geladen: ${e.message}`); return null; }
   }));
   for (const r of ready) {
